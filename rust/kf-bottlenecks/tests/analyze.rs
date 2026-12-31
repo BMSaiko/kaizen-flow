@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_bottlenecks::{analyze_dir, render_text, run};
 use std::fs;
 

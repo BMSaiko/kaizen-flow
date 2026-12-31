@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::process::Command;
 
 fn run(args: &[&str]) -> (i32, String) {

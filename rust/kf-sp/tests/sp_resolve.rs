@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::sp_resolve::{resolve_ref, Resolved};
 use std::path::{Path, PathBuf};
 

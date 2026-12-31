@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::path::Path;
 
 fn sp_text(path: &Path) -> String {

@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Porte de `test_kf_segunda_vaga_parity.py`: goldens dos scripts da segunda vaga
 //! (`parity-sp-escalao`, `parity-plan-validate`) vs `kf <nome>`.
 //! Comandos sem `.py` (todos, neste mapa) correm só contra o golden congelado.

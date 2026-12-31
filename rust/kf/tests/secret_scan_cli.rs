@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::process::Command;
 
 fn kf(dir: &std::path::Path, args: &[&str]) -> std::process::Output {

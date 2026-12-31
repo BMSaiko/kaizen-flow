@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::path::PathBuf;
 
 fn payload(command: &str) -> Vec<u8> {

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, free_slots, queues, read_queue, read_sp_of, register,
     remove_queue, transition, Change,

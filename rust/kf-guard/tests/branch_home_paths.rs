@@ -1,3 +1,4 @@
+#![cfg(test)]
 #![cfg(unix)]
 use kf_guard::repo_guard::check_branch;
 use std::path::Path;

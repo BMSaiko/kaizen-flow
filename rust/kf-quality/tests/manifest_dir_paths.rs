@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_quality::auditar;
 
 fn medium_flagged(name: &str, line: &str) -> bool {

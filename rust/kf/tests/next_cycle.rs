@@ -1,3 +1,4 @@
+#![cfg(test)]
 #![cfg(unix)]
 
 use serde_json::Value;

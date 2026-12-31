@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_quality::neutrality::run_cli;
 use std::fs;
 use std::path::Path;

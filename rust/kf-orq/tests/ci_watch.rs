@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_orq::ci_watch::*;
 use serde_json::{json, Value};
 use std::collections::VecDeque;

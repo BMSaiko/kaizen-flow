@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_guard::push_guard;
 use kf_guard::rewrite::guard_cd;
 use std::path::{Path, PathBuf};

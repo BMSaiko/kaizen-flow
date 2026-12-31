@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::process::Command;
 
 fn run(root: &std::path::Path, date: &str) -> (i32, String) {

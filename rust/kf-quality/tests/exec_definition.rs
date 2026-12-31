@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_quality::auditar;
 
 fn flagged(line: &str) -> bool {

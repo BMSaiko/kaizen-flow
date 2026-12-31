@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_quality::auditar;
 use kf_quality::pyjson::{self, J};
 use serde_json::Value;

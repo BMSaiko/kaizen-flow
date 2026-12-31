@@ -1,3 +1,4 @@
+#![cfg(test)]
 use serde_json::Value;
 use std::path::PathBuf;
 

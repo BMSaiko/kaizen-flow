@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_projdocs::check::{check, Options, Severity};
 use kf_projdocs::spec::Nivel;
 use std::path::Path;

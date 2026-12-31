@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_orq::sp_move::run;
 use std::path::Path;
 use std::process::Command;

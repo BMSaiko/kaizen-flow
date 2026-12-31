@@ -1,3 +1,4 @@
+#![cfg(test)]
 use fancy_regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};

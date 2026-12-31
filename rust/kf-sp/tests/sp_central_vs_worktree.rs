@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::sp_find::{collect_with_central, find};
 
 use std::path::{Path, PathBuf};

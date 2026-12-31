@@ -1,3 +1,8 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test helper crate: a panic is how a test fails"
+)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;

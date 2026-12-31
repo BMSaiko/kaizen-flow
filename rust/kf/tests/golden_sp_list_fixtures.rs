@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Porte de `test_kf_sp_list_parity.py`: goldens `parity-sp-list` vs `kf sp-list`
 //! (os fixtures; o módulo já tem cobertura em `sp_list_parity.rs`).
 

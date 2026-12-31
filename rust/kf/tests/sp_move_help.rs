@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::process::Command;
 
 fn kf(args: &[&str]) -> (i32, String) {
