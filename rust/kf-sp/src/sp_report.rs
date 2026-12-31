@@ -1,6 +1,6 @@
 use crate::frontmatter::{gate_timeout, linhas, parse};
 use crate::gates::parse_gates;
-use crate::pyargs::{parse as parse_args, Opt, AJUDA};
+use crate::pyargs::{parse as parse_args, Args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip, universal_newlines};
 use crate::sp_list::Sp;
 use std::collections::HashMap;
@@ -351,151 +351,159 @@ fn error(msg: &str) -> (String, String, i32) {
     )
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
-    let opts = [
-        Opt {
-            nome: "base",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "gates",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "project",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "root",
-            valor: true,
-            obrigatoria: false,
-        },
-    ];
-    let a = match parse_args(args, &opts, &["sp"], 1, 1) {
-        Ok(a) => a,
-        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
-        Err(e) => return error(&e),
-    };
-    let root = match a.get("root") {
-        Some(r) => PathBuf::from(r),
-        None => match kf_wt::root::git_toplevel_cwd() {
-            Some(t) => t,
-            None => {
-                return (
-                    "kf sp-report: not inside a git repository (use --root)\n".to_string(),
-                    String::new(),
-                    1,
-                )
+type Exit = (String, String, i32);
+
+fn options() -> [Opt; 4] {
+    [
+        Opt::value("base"),
+        Opt::switch("gates"),
+        Opt::value("project"),
+        Opt::value("root"),
+    ]
+}
+
+fn root_of(requested: Option<&str>) -> Result<PathBuf, Exit> {
+    if let Some(r) = requested {
+        return Ok(PathBuf::from(r));
+    }
+    kf_wt::root::git_toplevel_cwd().ok_or_else(|| {
+        (
+            "kf sp-report: not inside a git repository (use --root)\n".to_string(),
+            String::new(),
+            1,
+        )
+    })
+}
+
+fn not_found(message: String) -> Exit {
+    (message, String::new(), 1)
+}
+
+fn file_reference(reference: &str) -> Result<(PathBuf, String), Exit> {
+    let p = PathBuf::from(reference);
+    if !p.is_file() {
+        return Err(not_found(format!("SP não encontrado: {reference}\n")));
+    }
+    let slug = read_text(&p)
+        .ok()
+        .and_then(|t| parse(&t).ok())
+        .map(|f| f.texto("slug").to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            p.file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        });
+    Ok((p, slug))
+}
+
+fn central_reference(reference: &str, project: &str) -> Result<(PathBuf, String), Exit> {
+    let sps = crate::sp_resolve::central_sps();
+    let found = find(&sps, reference, project);
+    if found.len() > 1 {
+        let names: Vec<&str> = found.iter().map(|s| s.slug.as_str()).collect();
+        return Err(not_found(format!(
+            "SP ambíguo: {reference} ({}); usar o slug completo ou --project\n",
+            names.join(", ")
+        )));
+    }
+    match found.first() {
+        Some(s) => Ok((s.path.clone(), s.slug.clone())),
+        None => Err(not_found(format!(
+            "SP não encontrado: {reference}{}\n",
+            crate::sp_resolve::MIGRATE_HINT
+        ))),
+    }
+}
+
+fn gate_results(path: &Path, specs: &[GateSpec]) -> Vec<GateResult> {
+    let repo = crate::sp_resolve::gates_repo_of(path);
+    let specs = specs
+        .iter()
+        .map(|g| {
+            let mut g = g.clone();
+            if let Some(repo) = &repo {
+                g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, repo);
             }
-        },
-    };
-    let reference = a.posicionais[0].as_str();
-    let project = a.get("project").unwrap_or("");
-    let (path, slug) = if reference.ends_with(".md") {
-        let p = PathBuf::from(reference);
-        if !p.is_file() {
-            return (
-                format!("SP não encontrado: {reference}\n"),
-                String::new(),
-                1,
-            );
-        }
-        let slug = read_text(&p)
-            .ok()
-            .and_then(|t| parse(&t).ok())
-            .map(|f| f.texto("slug").to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| {
-                p.file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_default()
-            });
-        (p, slug)
-    } else {
-        let sps = crate::sp_resolve::central_sps();
-        let found = find(&sps, reference, project);
-        if found.len() > 1 {
-            let names: Vec<&str> = found.iter().map(|s| s.slug.as_str()).collect();
-            return (
-                format!(
-                    "SP ambíguo: {reference} ({}); usar o slug completo ou --project\n",
-                    names.join(", ")
-                ),
-                String::new(),
-                1,
-            );
-        }
-        match found.first() {
-            Some(s) => (s.path.clone(), s.slug.clone()),
-            None => {
-                return (
-                    format!(
-                        "SP não encontrado: {reference}{}\n",
-                        crate::sp_resolve::MIGRATE_HINT
-                    ),
-                    String::new(),
-                    1,
-                )
-            }
-        }
-    };
-    let text = match read_text(&path) {
-        Ok(t) => t,
-        Err(e) => return (String::new(), format!("kf sp-report: {e}\n"), 1),
-    };
-    let specs = parse_gate_specs(&text);
-    let results = if a.flag("gates") {
-        let repo = crate::sp_resolve::gates_repo_of(&path);
-        let specs = specs
-            .iter()
-            .map(|g| {
-                let mut g = g.clone();
-                if let Some(repo) = &repo {
-                    g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, repo);
-                }
-                g
-            })
-            .collect::<Vec<_>>();
-        run_gates(&specs)
-    } else {
-        Vec::new()
-    };
-    let report = match target_repo(&specs, &root) {
+            g
+        })
+        .collect::<Vec<_>>();
+    run_gates(&specs)
+}
+
+struct ReportSource<'a> {
+    text: &'a str,
+    slug: &'a str,
+    results: &'a [GateResult],
+}
+
+fn render(source: &ReportSource, specs: &[GateSpec], root: &Path, base: Option<&str>) -> String {
+    let ReportSource {
+        text,
+        slug,
+        results,
+    } = *source;
+    match target_repo(specs, root) {
         Some(ext) => {
-            let base = base_of(&ext, a.get("base"));
+            let base = base_of(&ext, base);
             generate(
-                &text,
-                &slug,
+                text,
+                slug,
                 &git_stat(&base, &ext, true),
-                &results,
+                results,
                 0,
                 Some(&format!("{} (base {base}...HEAD)", ext.display())),
             )
         }
         None => {
-            let base = a
-                .get("base")
-                .filter(|b| !b.is_empty())
-                .unwrap_or("master")
-                .to_string();
+            let base = base.filter(|b| !b.is_empty()).unwrap_or("master");
             generate(
-                &text,
-                &slug,
-                &git_stat(&base, &root, false),
-                &results,
-                behind_count(&base, &root),
+                text,
+                slug,
+                &git_stat(base, root, false),
+                results,
+                behind_count(base, root),
                 None,
             )
         }
+    }
+}
+
+fn report(a: &Args) -> Result<Exit, Exit> {
+    let root = root_of(a.get("root"))?;
+    let reference = a.posicionais[0].as_str();
+    let (path, slug) = if reference.ends_with(".md") {
+        file_reference(reference)?
+    } else {
+        central_reference(reference, a.get("project").unwrap_or(""))?
     };
-    (
+    let text = read_text(&path).map_err(|e| (String::new(), format!("kf sp-report: {e}\n"), 1))?;
+    let specs = parse_gate_specs(&text);
+    let results = if a.flag("gates") {
+        gate_results(&path, &specs)
+    } else {
+        Vec::new()
+    };
+    let source = ReportSource {
+        text: &text,
+        slug: &slug,
+        results: &results,
+    };
+    let report = render(&source, &specs, &root, a.get("base"));
+    Ok((
         format!("{report}\n"),
         String::new(),
         if difficulties(&text).is_empty() { 3 } else { 0 },
-    )
+    ))
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let a = match parse_args(args, &options(), &["sp"], 1, 1) {
+        Ok(a) => a,
+        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) => return error(&e),
+    };
+    report(&a).unwrap_or_else(|exit| exit)
 }
 
 #[cfg(test)]
