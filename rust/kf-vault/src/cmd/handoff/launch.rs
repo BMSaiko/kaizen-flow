@@ -1,4 +1,4 @@
-use crate::cmd::handoff_pane::{self as pane, Inspect, Io, Res, Timing};
+use crate::cmd::handoff_pane::{self as pane, Caller, Delivery, Io, Outlets, Res};
 use crate::models;
 use std::collections::HashMap;
 
@@ -19,35 +19,23 @@ pub(crate) fn clear_command(agent: &str) -> &'static str {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn send(
-    io: &mut dyn Io,
-    text: &str,
-    pane_id: &str,
-    backend: &str,
-    agent: &str,
-    t: &Timing,
-    inspect: &Inspect,
-    confirm: bool,
-) -> Res<()> {
+pub(crate) fn send(io: &mut dyn Io, text: &str, agent: &str, to: &Delivery) -> Res<()> {
     let lines = vec![clear_command(agent).to_string(), text.to_string()];
-    pane::send_commands(io, &lines, pane_id, backend, t, inspect, confirm)
+    pane::send_commands(io, &lines, to)
 }
 
-pub type Spawn<'a> = &'a mut dyn FnMut(&[String], &[(String, String)]) -> Res<Vec<String>>;
-
-#[allow(clippy::too_many_arguments)]
 pub fn launch(
-    _io: &mut dyn Io,
     path: &str,
-    pane_arg: Option<&str>,
-    env: &HashMap<String, String>,
-    backend: Option<&str>,
+    caller: &Caller,
     agent: &str,
-    copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
-    spawn: Spawn,
-    out: &mut dyn FnMut(&str),
+    outlets: &mut Outlets,
 ) -> Res<Option<Vec<String>>> {
+    let Caller {
+        pane: pane_arg,
+        backend,
+        env,
+    } = *caller;
+    let Outlets { copy, spawn, out } = outlets;
     let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
@@ -147,6 +135,7 @@ mod tests {
     use super::*;
     use crate::cmd::handoff::testutil::*;
     use crate::cmd::handoff_pane::tests::Fake;
+    use crate::cmd::handoff_pane::{Inspect, Timing};
 
     #[test]
     fn prompt_is_one_line_with_consume() {
@@ -221,12 +210,14 @@ mod tests {
         send(
             &mut io,
             "continua",
-            "7",
-            "herdr",
             "claude",
-            &t,
-            &Inspect::None,
-            false,
+            &Delivery {
+                pane: "7",
+                backend: "herdr",
+                timing: &t,
+                inspect: &Inspect::None,
+                confirm: false,
+            },
         )
         .unwrap();
         let texts: Vec<&str> = io
@@ -250,12 +241,14 @@ mod tests {
         send(
             &mut io,
             "continua",
-            "7",
-            "herdr",
             "pi",
-            &t,
-            &Inspect::None,
-            false,
+            &Delivery {
+                pane: "7",
+                backend: "herdr",
+                timing: &t,
+                inspect: &Inspect::None,
+                confirm: false,
+            },
         )
         .unwrap();
         let texts: Vec<&str> = io
@@ -268,22 +261,24 @@ mod tests {
 
     #[test]
     fn launch_herdr_schedules_send_with_backend() {
-        let mut io = Fake::new(&[]);
         let mut got: Vec<Vec<String>> = Vec::new();
         let mut spawn = |a: &[String], _e: &[(String, String)]| -> Res<Vec<String>> {
             got.push(a.to_vec());
             Ok(a.to_vec())
         };
         let r = launch(
-            &mut io,
             "h.md",
-            None,
-            &env(&[("HERDR_PANE_ID", "w3:p1")]),
-            None,
+            &Caller {
+                pane: None,
+                backend: None,
+                env: &env(&[("HERDR_PANE_ID", "w3:p1")]),
+            },
             "claude",
-            &mut |_| Ok(()),
-            &mut spawn,
-            &mut |_| {},
+            &mut Outlets {
+                copy: &mut |_| Ok(()),
+                spawn: &mut spawn,
+                out: &mut |_| {},
+            },
         )
         .unwrap();
         let expect: Vec<String> = ["--send", "h.md", "--pane", "w3:p1", "--backend", "herdr"]
@@ -296,19 +291,21 @@ mod tests {
 
     #[test]
     fn launch_pi_propagates_agent() {
-        let mut io = Fake::new(&[]);
         let mut spawn =
             |a: &[String], _e: &[(String, String)]| -> Res<Vec<String>> { Ok(a.to_vec()) };
         let r = launch(
-            &mut io,
             "h.md",
-            None,
-            &env(&[("HERDR_PANE_ID", "w3:p1")]),
-            None,
+            &Caller {
+                pane: None,
+                backend: None,
+                env: &env(&[("HERDR_PANE_ID", "w3:p1")]),
+            },
             "pi",
-            &mut |_| Ok(()),
-            &mut spawn,
-            &mut |_| {},
+            &mut Outlets {
+                copy: &mut |_| Ok(()),
+                spawn: &mut spawn,
+                out: &mut |_| {},
+            },
         )
         .unwrap()
         .unwrap();
@@ -317,24 +314,26 @@ mod tests {
 
     #[test]
     fn launch_without_pane_copies_prompt() {
-        let mut io = Fake::new(&[]);
         let mut copied = Vec::new();
         let mut printed = Vec::new();
         let mut spawn =
             |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
         let r = launch(
-            &mut io,
             "h.md",
-            None,
-            &env(&[]),
-            None,
-            "claude",
-            &mut |t| {
-                copied.push(t.to_string());
-                Ok(())
+            &Caller {
+                pane: None,
+                backend: None,
+                env: &env(&[]),
             },
-            &mut spawn,
-            &mut |t| printed.push(t.to_string()),
+            "claude",
+            &mut Outlets {
+                copy: &mut |t| {
+                    copied.push(t.to_string());
+                    Ok(())
+                },
+                spawn: &mut spawn,
+                out: &mut |t| printed.push(t.to_string()),
+            },
         )
         .unwrap();
         assert!(r.is_none());
@@ -344,19 +343,21 @@ mod tests {
 
     #[test]
     fn launch_without_pane_env_errors_names_the_variable() {
-        let mut io = Fake::new(&[]);
         let mut spawn =
             |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
         let e = launch(
-            &mut io,
             "h/x.md",
-            None,
-            &env(&[]),
-            Some("tmux"),
+            &Caller {
+                pane: None,
+                backend: Some("tmux"),
+                env: &env(&[]),
+            },
             "claude",
-            &mut |_| Ok(()),
-            &mut spawn,
-            &mut |_| {},
+            &mut Outlets {
+                copy: &mut |_| Ok(()),
+                spawn: &mut spawn,
+                out: &mut |_| {},
+            },
         )
         .unwrap_err();
         assert!(e.0.contains("TMUX_PANE não definido"));

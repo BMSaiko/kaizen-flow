@@ -1,4 +1,6 @@
-use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
+use crate::cmd::handoff_pane::{
+    self as pane, err, Caller, Delivery, HandoffError, Inspect, Io, Outlets, RealIo, Res, Timing,
+};
 use crate::models;
 use crate::root;
 use kf_config as config;
@@ -109,37 +111,30 @@ pub(crate) fn deliver_clipboard(
     Ok(copied)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn send(
     io: &mut dyn Io,
     sp: &str,
-    pane_id: &str,
-    backend: &str,
     harness: &str,
     level: Option<&str>,
-    t: &Timing,
-    inspect: &Inspect,
-    confirm: bool,
+    to: &Delivery,
 ) -> Res<()> {
     let lines = resume_commands(harness, sp, level)?;
-    pane::send_commands(io, &lines, pane_id, backend, t, inspect, confirm)
+    pane::send_commands(io, &lines, to)
 }
 
-pub type Spawn<'a> = &'a mut dyn FnMut(&[String], &[(String, String)]) -> Res<Vec<String>>;
-
-#[allow(clippy::too_many_arguments)]
 pub fn launch(
-    _io: &mut dyn Io,
     sp: &str,
-    pane_arg: Option<&str>,
-    env: &HashMap<String, String>,
-    backend: Option<&str>,
+    caller: &Caller,
     harness: &str,
     level: Option<&str>,
-    copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
-    spawn: Spawn,
-    out: &mut dyn FnMut(&str),
+    outlets: &mut Outlets,
 ) -> Res<Option<Vec<String>>> {
+    let Caller {
+        pane: pane_arg,
+        backend,
+        env,
+    } = *caller;
+    let Outlets { copy, spawn, out } = outlets;
     let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
@@ -160,7 +155,7 @@ pub fn launch(
         return Ok(None);
     }
     if backend == "clipboard" {
-        deliver_clipboard(harness, sp, copy, out)?;
+        deliver_clipboard(harness, sp, *copy, *out)?;
         return Ok(None);
     }
     let resume = resume_commands(harness, sp, level)?
@@ -550,13 +545,15 @@ fn execute(a: Args) -> Res<u8> {
         send(
             &mut RealIo,
             sp,
-            &id,
-            &backend,
             &harness,
             a.nivel.as_deref(),
-            &Timing::default(),
-            &Inspect::CheckPrompt,
-            true,
+            &Delivery {
+                pane: &id,
+                backend: &backend,
+                timing: &Timing::default(),
+                inspect: &Inspect::CheckPrompt,
+                confirm: true,
+            },
         )?;
         let waited = crate::cmd::sp_ack::wait_ack(
             &ack_dir,
@@ -613,16 +610,19 @@ fn execute(a: Args) -> Res<u8> {
         };
         let mut out = |t: &str| println!("{t}");
         let launched = launch(
-            &mut RealIo,
             &sp,
-            a.pane.as_deref(),
-            &env,
-            a.backend.as_deref(),
+            &Caller {
+                pane: a.pane.as_deref(),
+                backend: a.backend.as_deref(),
+                env: &env,
+            },
             &harness,
             a.nivel.as_deref(),
-            &mut copy,
-            &mut spawn,
-            &mut out,
+            &mut Outlets {
+                copy: &mut copy,
+                spawn: &mut spawn,
+                out: &mut out,
+            },
         )?;
         if launched.is_some() {
             let cmds = resume_commands(&harness, &sp, a.nivel.as_deref())?;
@@ -758,16 +758,19 @@ mod tests {
             Ok(vec![])
         };
         let r = launch(
-            &mut Fake::new(&[]),
             "sp.md",
-            None,
-            &env(&[]),
-            None,
+            &Caller {
+                pane: None,
+                backend: None,
+                env: &env(&[]),
+            },
             "claude",
             None,
-            &mut |_| Ok(()),
-            &mut spawn,
-            &mut |l| lines.push(l.to_string()),
+            &mut Outlets {
+                copy: &mut |_| Ok(()),
+                spawn: &mut spawn,
+                out: &mut |l| lines.push(l.to_string()),
+            },
         )
         .unwrap();
         assert!(r.is_none() && !spawned);
@@ -782,16 +785,19 @@ mod tests {
             Ok(a.to_vec())
         };
         launch(
-            &mut Fake::new(&[]),
             "sp.md",
-            None,
-            &env(&[("TMUX_PANE", "%3")]),
-            None,
+            &Caller {
+                pane: None,
+                backend: None,
+                env: &env(&[("TMUX_PANE", "%3")]),
+            },
             "claude",
             None,
-            &mut |_| Ok(()),
-            &mut spawn,
-            &mut |_| {},
+            &mut Outlets {
+                copy: &mut |_| Ok(()),
+                spawn: &mut spawn,
+                out: &mut |_| {},
+            },
         )
         .unwrap();
         assert_eq!(
@@ -829,13 +835,15 @@ mod tests {
         send(
             &mut io,
             "sp.md",
-            "%1",
-            "tmux",
             "claude",
             None,
-            &Timing::default(),
-            &Inspect::None,
-            false,
+            &Delivery {
+                pane: "%1",
+                backend: "tmux",
+                timing: &Timing::default(),
+                inspect: &Inspect::None,
+                confirm: false,
+            },
         )
         .unwrap();
         let sent: Vec<&Vec<String>> = io
@@ -854,13 +862,15 @@ mod tests {
         let r = send(
             &mut io,
             "sp.md",
-            "%1",
-            "tmux",
             "claude",
             None,
-            &Timing::default(),
-            &Inspect::CheckPrompt,
-            false,
+            &Delivery {
+                pane: "%1",
+                backend: "tmux",
+                timing: &Timing::default(),
+                inspect: &Inspect::CheckPrompt,
+                confirm: false,
+            },
         );
         assert!(r.is_err());
         assert!(!io.calls.iter().any(|c| c.iter().any(|x| x == "-l")));

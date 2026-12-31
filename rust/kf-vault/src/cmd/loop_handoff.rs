@@ -1,8 +1,9 @@
 use crate::cmd::handoff;
-use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
+use crate::cmd::handoff_pane::{
+    self as pane, err, Caller, HandoffError, Inspect, Io, Outlets, RealIo, Res, Timing,
+};
 use crate::json::Json;
 use crate::loop_state;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D] [--allow-stalled]";
@@ -31,22 +32,21 @@ pub(crate) fn resume_prompt(key: &str, path: &str) -> String {
     )
 }
 
-type SpawnFn<'a> = dyn FnMut(&[String], &[(String, String)]) -> Res<Vec<String>> + 'a;
-
-#[allow(clippy::too_many_arguments)]
 pub fn launch(
     skill: &str,
     path: &str,
     dry_run: bool,
-    backend: Option<&str>,
-    pane_arg: Option<&str>,
-    env: &HashMap<String, String>,
+    caller: &Caller,
     loops_dir: &Path,
     now: i64,
-    copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
-    spawn: &mut SpawnFn,
-    out: &mut dyn FnMut(&str),
+    outlets: &mut Outlets,
 ) -> Res<()> {
+    let Caller {
+        pane: pane_arg,
+        backend,
+        env,
+    } = *caller;
+    let Outlets { copy, spawn, out } = outlets;
     let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
@@ -115,11 +115,13 @@ pub(crate) fn send_resume(
     pane::send_commands(
         io,
         &lines,
-        pane_id,
-        backend,
-        &Timing::default(),
-        &inspect,
-        true,
+        &pane::Delivery {
+            pane: pane_id,
+            backend,
+            timing: &Timing::default(),
+            inspect: &inspect,
+            confirm: true,
+        },
     )
 }
 
@@ -236,14 +238,18 @@ fn execute(a: Args) -> Res<()> {
         &a.skill,
         &path.to_string_lossy(),
         a.dry_run,
-        a.backend.as_deref(),
-        a.pane.as_deref(),
-        &env,
+        &Caller {
+            pane: a.pane.as_deref(),
+            backend: a.backend.as_deref(),
+            env: &env,
+        },
         &loops_dir,
         epoch,
-        &mut copy,
-        &mut spawn,
-        &mut out,
+        &mut Outlets {
+            copy: &mut copy,
+            spawn: &mut spawn,
+            out: &mut out,
+        },
     )
 }
 
@@ -271,6 +277,7 @@ pub fn run(args: &[String]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     fn dir(name: &str) -> PathBuf {
         let d = kf_test::scratch(&format!("kf-ronda-{name}-{}", std::process::id()));
@@ -343,14 +350,18 @@ mod tests {
             "ronda",
             "h.md",
             true,
-            Some("tmux"),
-            Some("%1"),
-            &env,
+            &Caller {
+                pane: Some("%1"),
+                backend: Some("tmux"),
+                env: &env,
+            },
             &d,
             1,
-            &mut copy,
-            &mut spawn,
-            &mut out,
+            &mut Outlets {
+                copy: &mut copy,
+                spawn: &mut spawn,
+                out: &mut out,
+            },
         )
         .unwrap();
         assert_eq!(lines[0], "tmux %1: /clear");
@@ -374,14 +385,18 @@ mod tests {
             "ronda",
             "h.md",
             false,
-            Some("clipboard"),
-            None,
-            &env,
+            &Caller {
+                pane: None,
+                backend: Some("clipboard"),
+                env: &env,
+            },
             &d,
             1,
-            &mut copy,
-            &mut spawn,
-            &mut out,
+            &mut Outlets {
+                copy: &mut copy,
+                spawn: &mut spawn,
+                out: &mut out,
+            },
         )
         .unwrap();
         assert!(lines[0].starts_with("copiado: /ronda"));
@@ -403,14 +418,18 @@ mod tests {
             "ronda",
             "h.md",
             false,
-            Some("tmux"),
-            Some("%2"),
-            &env,
+            &Caller {
+                pane: Some("%2"),
+                backend: Some("tmux"),
+                env: &env,
+            },
             &d,
             1,
-            &mut copy,
-            &mut spawn,
-            &mut out,
+            &mut Outlets {
+                copy: &mut copy,
+                spawn: &mut spawn,
+                out: &mut out,
+            },
         )
         .unwrap();
         assert_eq!(
@@ -448,14 +467,18 @@ mod tests {
             "ronda",
             "h.md",
             false,
-            None,
-            None,
-            &env,
+            &Caller {
+                pane: None,
+                backend: None,
+                env: &env,
+            },
             &d,
             1,
-            &mut |_| Ok(()),
-            &mut spawn,
-            &mut |_| {},
+            &mut Outlets {
+                copy: &mut |_| Ok(()),
+                spawn: &mut spawn,
+                out: &mut |_| {},
+            },
         )
         .unwrap();
         assert_eq!(got[..3], ["--new-pane", "herdr", "claude"]);
