@@ -38,63 +38,42 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     }
-    match args.first().map(String::as_str) {
-        Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
-        Some("herdr") => {
-            let (out, rc) = kf_orq::herdr_cli::run(&args[1..]);
-            println!("{out}");
-            ExitCode::from(rc as u8)
+    let name = args.first().map(String::as_str);
+    let handled = run_sp(name, &args)
+        .or_else(|| run_delivery(name, &args))
+        .or_else(|| run_project(name, &args))
+        .or_else(|| run_guard(name, &args))
+        .or_else(|| run_tooling(name, &args));
+    if let Some(code) = handled {
+        return code;
+    }
+    match name {
+        Some(outro) => {
+            eprintln!("kf: comando desconhecido: {outro}");
+            ExitCode::from(2)
         }
-        Some("perf") => {
-            let (out, err, rc) = kf_perf::run(&args[1..], &kf_vault::root::vault_root());
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
+        None => {
+            eprintln!("uso: kf <{}>", COMMANDS.join("|"));
+            ExitCode::from(2)
         }
-        Some("version") => {
-            println!("{}", kf_core::version_json());
-            ExitCode::SUCCESS
-        }
-        Some("context-budget") => {
-            let hook = args.get(1).is_some_and(|a| a == "--hook");
-            if hook {
-                let mut input = String::new();
-                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
-                print!(
-                    "{}",
-                    kf_core::context_budget::run_hook(&input, |k| std::env::var(k).ok())
-                );
-                return ExitCode::SUCCESS;
-            }
-            let (out, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
-            print!("{out}");
-            ExitCode::from(rc as u8)
-        }
-        Some("da-stop") => {
-            let (out, rc) = kf_core::da_stop::run(&args[1..]);
-            print!("{out}");
-            ExitCode::from(rc as u8)
-        }
-        Some("context-guard") => {
-            let mut ctx = kf_core::context_guard::ctx_from_env(|k| std::env::var(k).ok());
-            if ctx.modelos_path.as_os_str().is_empty() {
-                ctx.modelos_path = kf_vault::root::vault_root()
-                    .join(".claude")
-                    .join("modelos.json");
-            }
-            let expanded = context_estimate::expand(&args[1..], &kf_vault::root::vault_root());
-            let (out, err, rc) =
-                kf_core::context_guard::run(&expanded, &ctx, kf_vault::stdin::read_bounded);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-validate") => {
-            let (out, err, rc) = kf_sp::cli::sp_validate(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
+    }
+}
+
+fn emit(
+    (out, err, rc): (
+        impl std::fmt::Display,
+        impl std::fmt::Display,
+        impl Into<i32>,
+    ),
+) -> ExitCode {
+    print!("{out}");
+    eprint!("{err}");
+    ExitCode::from(rc.into() as u8)
+}
+
+fn run_sp(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
+    let code = match name {
+        Some("sp-validate") => emit(kf_sp::cli::sp_validate(&args[1..])),
         Some("sp-validate-hook") => {
             let mut buf = Vec::new();
             let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
@@ -103,159 +82,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("skills-mirror") => {
-            let mut buf = Vec::new();
-            if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
-                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
-            }
-            let cwd = std::env::current_dir().unwrap_or_default();
-            let (err, rc) = kf_guard::mirror::skills_mirror_hook(&buf, &cwd);
-            eprint!("{err}");
-            ExitCode::from(rc)
-        }
-        Some("error-log") => {
-            let (out, err, rc) = kf_sp::error_log_cmd::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("log-resumo") => {
-            let repo = std::env::current_dir().unwrap_or_default();
-            let (out, err, rc) = kf_orq::log_summary::run(&args[1..], &repo);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-janela") => {
-            let (out, err, rc) = kf_sp::sp_janela::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-escalao") => {
-            let (out, err, rc) = kf_sp::sp_tier::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("auto-commit") => {
-            let (out, err, rc) = kf_git::run_cli(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-list") => {
-            let (out, err, rc) = kf_sp::sp_list::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("docs-spec") => {
-            let (out, err, rc) = kf_projdocs::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("docs-check") => {
-            let (out, err, rc) = kf_projdocs::run_docs_check(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("init") => {
-            let (out, err, rc) = kf_install::init::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("doctor") => {
-            let (out, err, rc) = kf_install::doctor::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("status") => {
-            let (out, err, rc) = kf_install::run_status(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("demo") => {
-            let (out, err, rc) = kf_install::demo::run_demo(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("privacy-audit") => {
-            let (out, err, rc) = kf_install::privacy::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("docs-init") => {
-            let (out, err, rc) = kf_projdocs::run_docs_init(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("feature-map") => {
-            let (out, err, rc) = kf_projdocs::run_feature_map(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("catalog") => {
-            let (out, err, rc) = kf_catalog::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("inflight") => {
-            let mut stdin = String::new();
-            if args.get(1).is_some_and(|a| a == "record" || a == "clear") {
-                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
-            }
-            let (out, err, rc) = kf_inflight::run(&args[1..], &stdin);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("wait") => {
-            let (out, err, rc) = kf_wait::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("bottlenecks") => {
-            let (out, err, rc) = automation::bottlenecks(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("usage") | Some("report") => {
-            let (out, err, rc) = kf_usage::run(&args);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-resumo") => {
-            let (out, err, rc) = kf_sp::sp_summary::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-gates") => {
-            let (out, err, rc) = kf_sp::sp_gates::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-gates-parse") => {
-            let (out, err, rc) = kf_sp::sp_gates::parse_json(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
+        Some("sp-janela") => emit(kf_sp::sp_janela::run(&args[1..])),
+        Some("sp-escalao") => emit(kf_sp::sp_tier::run(&args[1..])),
+        Some("sp-list") => emit(kf_sp::sp_list::run(&args[1..])),
+        Some("sp-resumo") => emit(kf_sp::sp_summary::run(&args[1..])),
+        Some("sp-gates") => emit(kf_sp::sp_gates::run(&args[1..])),
+        Some("sp-gates-parse") => emit(kf_sp::sp_gates::parse_json(&args[1..])),
         Some("sp-forbidden") => match args.get(1) {
             Some(cmd) if args.len() == 2 => match kf_sp::gates::forbidden(cmd) {
                 Some(reason) => {
@@ -269,168 +101,94 @@ fn main() -> ExitCode {
                 ExitCode::from(2)
             }
         },
-        Some("sp-aprovar") => {
-            let (out, err, rc) = kf_sp::sp_approve::run(&args[1..]);
+        Some("sp-aprovar") => emit(kf_sp::sp_approve::run(&args[1..])),
+        Some("sp-execucao") => emit(kf_sp::sp_execution::run(&args[1..])),
+        Some("sp-new") => emit(kf_sp::sp_new::run(&args[1..])),
+        Some("sp-provas") => emit(kf_sp::sp_proofs::run(&args[1..])),
+        Some("sp-prova") => emit(kf_sp::sp_proof::run(&args[1..])),
+        Some("sp-report") => emit(kf_sp::sp_report::run(&args[1..])),
+        Some("sp-estado") => emit(kf_sp::sp_state::run(&args[1..])),
+        Some("sp-journal") => emit(kf_sp::sp_journal::run(&args[1..])),
+        Some("next") => emit(kf_orq::next::run(&args[1..])),
+        Some("fase-check") => emit(kf_sp::phases::run(&args[1..])),
+        Some("sp-tempos") => emit(kf_sp::sp_timings::run(&args[1..])),
+        Some("sp-preflight") => emit(kf_sp::sp_preflight::run(&args[1..])),
+        Some("sp-resume") => emit(kf_sp::sp_resume::run(&args[1..])),
+        Some("sp-metricas") => emit(kf_sp::sp_metrics::run(&args[1..])),
+        Some("sp-arquivar") => emit(kf_sp::sp_archive::run(&args[1..])),
+        Some("plan-validate") => emit(kf_sp::plan_validate::run(&args[1..])),
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn run_delivery(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
+    let code = match name {
+        Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
+        Some("herdr") => {
+            let (out, rc) = kf_orq::herdr_cli::run(&args[1..]);
+            println!("{out}");
+            ExitCode::from(rc as u8)
+        }
+        Some("log-resumo") => {
+            let repo = std::env::current_dir().unwrap_or_default();
+            let (out, err, rc) = kf_orq::log_summary::run(&args[1..], &repo);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("sp-execucao") => {
-            let (out, err, rc) = kf_sp::sp_execution::run(&args[1..]);
+        Some("auto-commit") => emit(kf_git::run_cli(&args[1..])),
+        Some("pane") => emit(kf_orq::pane_cli::run(&args[1..])),
+        Some("sp-fechar") => emit(kf_orq::sp_close::run(&args[1..])),
+        Some("sp-move") => emit(kf_orq::sp_move::run(&args[1..])),
+        Some("ship-proof") => emit(kf_orq::ship_proof::run(&args[1..])),
+        Some("kf-painel-hook") => {
+            let mut buf = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            let (out, err, rc) = kf_painel::run(&args[1..], &buf);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("sp-new") => {
-            let (out, err, rc) = kf_sp::sp_new::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-provas") => {
-            let (out, err, rc) = kf_sp::sp_proofs::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-prova") => {
-            let (out, err, rc) = kf_sp::sp_proof::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-report") => {
-            let (out, err, rc) = kf_sp::sp_report::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-estado") => {
-            let (out, err, rc) = kf_sp::sp_state::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-journal") => {
-            let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("next") => {
-            let (out, err, rc) = kf_orq::next::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("fase-check") => {
-            let (out, err, rc) = kf_sp::phases::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-tempos") => {
-            let (out, err, rc) = kf_sp::sp_timings::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-preflight") => {
-            let (out, err, rc) = kf_sp::sp_preflight::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-resume") => {
-            let (out, err, rc) = kf_sp::sp_resume::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-metricas") => {
-            let (out, err, rc) = kf_sp::sp_metrics::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-arquivar") => {
-            let (out, err, rc) = kf_sp::sp_archive::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("pane") => {
-            let (out, err, rc) = kf_orq::pane_cli::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-fechar") => {
-            let (out, err, rc) = kf_orq::sp_close::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-reflect") => {
-            let (out, err, rc) = automation::sp_reflect(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-move") => {
-            let (out, err, rc) = kf_orq::sp_move::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("plan-validate") => {
-            let (out, err, rc) = kf_sp::plan_validate::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("config") => {
-            let (out, err, rc) = kf_config::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("engine") => {
-            let (out, err, rc) = kf_engine::run(&args[1..], kf_sp::gates::forbidden);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("modelos") => {
-            let mut args = args[1..].to_vec();
-            // Sem --config: mesmo default dos outros `kf` (raiz do vault) e do modelos.py do vault.
-            // Injectado no fim: o modo envelope lê `args.first()` como comando.
-            if !args.iter().any(|a| a == "--config") {
-                let padrao = kf_vault::root::vault_root()
-                    .join(".claude")
-                    .join("modelos.json");
-                args.push("--config".to_string());
-                args.push(padrao.to_string_lossy().into_owned());
+        Some("painel") => emit(kf_painel::command(&args[1..])),
+        Some("pr-corpo") => emit(kf_pr::run(&args[1..])),
+        Some("pr-fechar") => pr_close_command(args),
+        Some("ship") => ship_command(args),
+        Some("hooks") => emit(kf_orq::hooks::run(&args[1..])),
+        Some("release") => emit(kf_orq::release::run_cli(&args[1..])),
+        Some("self-update") => emit(kf_orq::self_update::run(&args[1..])),
+        Some("tab-title") => emit(kf_orq::tab_title::run(&args[1..])),
+        Some("ci-watch") => emit(kf_orq::ci_watch::run(&args[1..])),
+        Some("pr-watch") => emit(kf_orq::pr_watch::run(&args[1..])),
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn run_project(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
+    let code = match name {
+        Some("docs-spec") => emit(kf_projdocs::run(&args[1..])),
+        Some("docs-check") => emit(kf_projdocs::run_docs_check(&args[1..])),
+        Some("init") => emit(kf_install::init::run(&args[1..])),
+        Some("doctor") => emit(kf_install::doctor::run(&args[1..])),
+        Some("status") => emit(kf_install::run_status(&args[1..])),
+        Some("demo") => emit(kf_install::demo::run_demo(&args[1..])),
+        Some("privacy-audit") => emit(kf_install::privacy::run(&args[1..])),
+        Some("docs-init") => emit(kf_projdocs::run_docs_init(&args[1..])),
+        Some("feature-map") => emit(kf_projdocs::run_feature_map(&args[1..])),
+        Some("catalog") => emit(kf_catalog::run(&args[1..])),
+        Some("inflight") => {
+            let mut stdin = String::new();
+            if args.get(1).is_some_and(|a| a == "record" || a == "clear") {
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
             }
-            let args = &args[..];
-            let stdin_data = if args.iter().any(|a| a == "--json")
-                && !std::io::IsTerminal::is_terminal(&std::io::stdin())
-            {
-                let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::spawn(move || {
-                    let mut buf = String::new();
-                    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf);
-                    let _ = tx.send(buf);
-                });
-                rx.recv_timeout(std::time::Duration::from_secs(2)).ok()
-            } else {
-                None
-            };
-            let (out, err, rc) = kf_modelos::run_stdin(args, stdin_data.as_deref());
+            let (out, err, rc) = kf_inflight::run(&args[1..], &stdin);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("wait") => emit(kf_wait::run(&args[1..])),
+        Some("config") => emit(kf_config::run(&args[1..])),
         Some("disco") => {
             let mut buf = Vec::new();
             if args.get(1).is_some_and(|a| a == "guardar") {
@@ -441,60 +199,32 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("doc-list") => {
-            let (out, err, rc) = kf_doc::run_list(&args[1..]);
-            print!("{out}");
+        Some("doc-list") => emit(kf_doc::run_list(&args[1..])),
+        Some("doc-move") => emit(kf_doc::run_move(&args[1..])),
+        Some("sp-organize") => emit(kf_doc::organize::run(&args[1..])),
+        Some("link") => emit(kf_link::run(&args[1..])),
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn run_guard(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
+    let code = match name {
+        Some("skills-mirror") => {
+            let mut buf = Vec::new();
+            if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            }
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let (err, rc) = kf_guard::mirror::skills_mirror_hook(&buf, &cwd);
             eprint!("{err}");
-            ExitCode::from(rc as u8)
+            ExitCode::from(rc)
         }
-        Some("doc-move") => {
-            let (out, err, rc) = kf_doc::run_move(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-organize") => {
-            let (out, err, rc) = kf_doc::organize::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("quality-ratchet") => {
-            let (out, err, rc) = kf_quality::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("quality") => {
-            let (out, err, rc) = kf_quality::quality::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ship-proof") => {
-            let (out, err, rc) = kf_orq::ship_proof::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ship-testes-guard") => {
-            let (out, err, rc) = kf_quality::ship_tests_guard::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("eval") => {
-            let (out, err, rc) = kf_eval::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("1000x") => {
-            let (out, err, rc) = kf_1000x::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
+        Some("quality-ratchet") => emit(kf_quality::run(&args[1..])),
+        Some("quality") => emit(kf_quality::quality::run(&args[1..])),
+        Some("ship-testes-guard") => emit(kf_quality::ship_tests_guard::run(&args[1..])),
+        Some("eval") => emit(kf_eval::run(&args[1..])),
+        Some("1000x") => emit(kf_1000x::run(&args[1..])),
         Some("auditar") => {
             let (out, err, rc) = kf_quality::auditar::run(&args[1..]);
             print!("{out}");
@@ -504,24 +234,8 @@ fn main() -> ExitCode {
             }
             ExitCode::from(rc as u8)
         }
-        Some("michi-checkpoint") => {
-            let (out, err, rc) = kf_michi::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("secret-scan") => {
-            let (out, err, rc) = kf_core::secret_scan::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("env-scrub") => {
-            let (out, err, rc) = kf_core::env_scrub::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
+        Some("secret-scan") => emit(kf_core::secret_scan::run(&args[1..])),
+        Some("env-scrub") => emit(kf_core::env_scrub::run(&args[1..])),
         Some("guard") => {
             let mut buf = Vec::new();
             let direct = args.iter().any(|a| a == "--command" || a == "--path");
@@ -555,12 +269,12 @@ fn main() -> ExitCode {
                     .lines()
                     .any(|l| l.starts_with("rc=") && !l.starts_with("rc=0 "))
             {
-                let repo = flag_value(&args, "--repo").unwrap_or(".");
+                let repo = flag_value(args, "--repo").unwrap_or(".");
                 eprint!("{}", phase_proof::revoke_gates_of_checkout(Path::new(repo)));
             }
             if rc == 0 {
                 if let Some(seal) = out.lines().rev().find(|l| l.starts_with("selo ")) {
-                    let repo = flag_value(&args, "--repo").unwrap_or(".");
+                    let repo = flag_value(args, "--repo").unwrap_or(".");
                     eprint!(
                         "{}",
                         phase_proof::record(
@@ -576,83 +290,91 @@ fn main() -> ExitCode {
             }
             ExitCode::from(rc as u8)
         }
-        Some("link") => {
-            let (out, err, rc) = kf_link::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("kf-painel-hook") => {
-            let mut buf = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
-            let (out, err, rc) = kf_painel::run(&args[1..], &buf);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("painel") => {
-            let (out, err, rc) = kf_painel::command(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("pr-corpo") => {
-            let (out, err, rc) = kf_pr::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("pr-fechar") => pr_close_command(&args),
-        Some("ship") => ship_command(&args),
-        Some("hooks") => {
-            let (out, err, rc) = kf_orq::hooks::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("release") => {
-            let (out, err, rc) = kf_orq::release::run_cli(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("self-update") => {
-            let (out, err, rc) = kf_orq::self_update::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("tab-title") => {
-            let (out, err, rc) = kf_orq::tab_title::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ci-watch") => {
-            let (out, err, rc) = kf_orq::ci_watch::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("pr-watch") => {
-            let (out, err, rc) = kf_orq::pr_watch::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("neutralidade") => {
-            let (out, err, rc) = kf_quality::neutrality::run_cli(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
+        Some("neutralidade") => emit(kf_quality::neutrality::run_cli(&args[1..])),
         Some("test") => ExitCode::from(kf_test::run(&args[1..]) as u8),
-        Some("parity") => {
-            let (out, err, rc) = kf_parity::run_cli(&args[1..]);
+        Some("parity") => emit(kf_parity::run_cli(&args[1..])),
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn run_tooling(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
+    let code = match name {
+        Some("perf") => emit(kf_perf::run(&args[1..], &kf_vault::root::vault_root())),
+        Some("version") => {
+            println!("{}", kf_core::version_json());
+            ExitCode::SUCCESS
+        }
+        Some("context-budget") => {
+            let hook = args.get(1).is_some_and(|a| a == "--hook");
+            if hook {
+                let mut input = String::new();
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
+                print!(
+                    "{}",
+                    kf_core::context_budget::run_hook(&input, |k| std::env::var(k).ok())
+                );
+                return Some(ExitCode::SUCCESS);
+            }
+            let (out, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
+            print!("{out}");
+            ExitCode::from(rc as u8)
+        }
+        Some("da-stop") => {
+            let (out, rc) = kf_core::da_stop::run(&args[1..]);
+            print!("{out}");
+            ExitCode::from(rc as u8)
+        }
+        Some("context-guard") => {
+            let mut ctx = kf_core::context_guard::ctx_from_env(|k| std::env::var(k).ok());
+            if ctx.modelos_path.as_os_str().is_empty() {
+                ctx.modelos_path = kf_vault::root::vault_root()
+                    .join(".claude")
+                    .join("modelos.json");
+            }
+            let expanded = context_estimate::expand(&args[1..], &kf_vault::root::vault_root());
+            let (out, err, rc) =
+                kf_core::context_guard::run(&expanded, &ctx, kf_vault::stdin::read_bounded);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("error-log") => emit(kf_sp::error_log_cmd::run(&args[1..])),
+        Some("bottlenecks") => emit(automation::bottlenecks(&args[1..])),
+        Some("usage") | Some("report") => emit(kf_usage::run(args)),
+        Some("sp-reflect") => emit(automation::sp_reflect(&args[1..])),
+        Some("engine") => emit(kf_engine::run(&args[1..], kf_sp::gates::forbidden)),
+        Some("modelos") => {
+            let mut args = args[1..].to_vec();
+            // Sem --config: mesmo default dos outros `kf` (raiz do vault) e do modelos.py do vault.
+            // Injectado no fim: o modo envelope lê `args.first()` como comando.
+            if !args.iter().any(|a| a == "--config") {
+                let padrao = kf_vault::root::vault_root()
+                    .join(".claude")
+                    .join("modelos.json");
+                args.push("--config".to_string());
+                args.push(padrao.to_string_lossy().into_owned());
+            }
+            let args = &args[..];
+            let stdin_data = if args.iter().any(|a| a == "--json")
+                && !std::io::IsTerminal::is_terminal(&std::io::stdin())
+            {
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let mut buf = String::new();
+                    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf);
+                    let _ = tx.send(buf);
+                });
+                rx.recv_timeout(std::time::Duration::from_secs(2)).ok()
+            } else {
+                None
+            };
+            let (out, err, rc) = kf_modelos::run_stdin(args, stdin_data.as_deref());
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("michi-checkpoint") => emit(kf_michi::run(&args[1..])),
         Some(
             "ask-guard" | "ask-loop-block" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
             | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
@@ -660,15 +382,9 @@ fn main() -> ExitCode {
             | "wt-curator" | "health" | "notes-hook" | "closeout" | "pendentes" | "perguntar"
             | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
-        Some(outro) => {
-            eprintln!("kf: comando desconhecido: {outro}");
-            ExitCode::from(2)
-        }
-        None => {
-            eprintln!("uso: kf <{}>", COMMANDS.join("|"));
-            ExitCode::from(2)
-        }
-    }
+        _ => return None,
+    };
+    Some(code)
 }
 
 fn pr_close_command(args: &[String]) -> ExitCode {
