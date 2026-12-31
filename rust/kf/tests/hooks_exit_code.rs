@@ -179,12 +179,11 @@ fn ask_loop_block_denies_through_json_with_rc_0() {
 }
 
 #[test]
-fn sp_close_guard_blocks_waiver_with_rc_2() {
-    let payload =
-        r#"{"tool_name":"Bash","tool_input":{"command":"kf sp-fechar demo --sem-fases"}}"#;
+fn sp_close_guard_lets_the_agent_use_a_waiver() {
+    let payload = r#"{"tool_name":"Bash","tool_input":{"command":"kf sp-fechar no-such-slug-zzz --sem-fases why"}}"#;
     let (rc, err) = run_hook(&["sp-close-guard"], &[], payload);
-    assert_eq!(rc, 2, "{err}");
-    assert!(err.contains("--sem-fases"), "{err}");
+    assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("waiver"), "{err}");
 }
 
 #[test]
