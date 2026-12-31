@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (cook decides the simplest complete and correct option)
+
+- `cook` applies to any area and states one decision rule.
+- The `context-budget` case left the corpus: it read the live skill descriptions, so any wording change broke the diff.
+
 ### Fixed (PR body proofs)
 
 - `kf pr-corpo` draws the mermaid diagram once and leaves out images it has no URL for, instead of broken links.
