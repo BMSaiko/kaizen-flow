@@ -630,89 +630,77 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("sp-journal", args, run_inner(args))
 }
 
-fn run_inner(args: &[String]) -> (String, String, i32) {
-    let opts = [
-        Opt {
-            nome: "slug",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "legacy",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "aplicar",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "n",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "raiz",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "fase",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "passo",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "motivo",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "nao-idempotente",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "sp",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "painel",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "commit-dir",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "cmd",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "rc",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "ref",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "evidencia",
-            valor: true,
-            obrigatoria: false,
-        },
-    ];
+const fn value(nome: &'static str) -> Opt {
+    Opt {
+        nome,
+        valor: true,
+        obrigatoria: false,
+    }
+}
+
+const fn switch(nome: &'static str) -> Opt {
+    Opt {
+        nome,
+        valor: false,
+        obrigatoria: false,
+    }
+}
+
+const OPTIONS: [Opt; 16] = [
+    value("slug"),
+    switch("legacy"),
+    switch("aplicar"),
+    value("n"),
+    value("raiz"),
+    value("fase"),
+    value("passo"),
+    value("motivo"),
+    switch("nao-idempotente"),
+    value("sp"),
+    value("painel"),
+    value("commit-dir"),
+    value("cmd"),
+    value("rc"),
+    value("ref"),
+    value("evidencia"),
+];
+
+const COMMANDS: [&str; 11] = [
+    "estado",
+    "passo",
+    "fim",
+    "revertido",
+    "skip",
+    "evidencia",
+    "done",
+    "hold",
+    "lista",
+    "ver",
+    "limpar",
+];
+
+type Reply = (String, String, i32);
+
+struct Target {
+    root: PathBuf,
+    slug: String,
+    warning: String,
+}
+
+impl Target {
+    fn prefix_warning(&self, (out, err, rc): Reply) -> Reply {
+        (out, format!("{}{err}", self.warning), rc)
+    }
+
+    fn append_warning(self, result: Result<(), String>) -> Reply {
+        match result {
+            Ok(()) => (String::new(), self.warning, 0),
+            Err(e) => (String::new(), format!("{e}\n{}", self.warning), 1),
+        }
+    }
+}
+
+fn parse_command(args: &[String]) -> Result<crate::pyargs::Args, Reply> {
     let args: Vec<String> = args
         .iter()
         .map(|x| {
@@ -723,21 +711,22 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             }
         })
         .collect();
-    let args = &args[..];
     if args.iter().any(|x| x == "-h" || x == "--help") {
         if let Some(h) = args
             .iter()
             .find_map(|x| crate::sp_journal_agent::command_help(x))
         {
-            return (h.to_string(), String::new(), 0);
+            return Err((h.to_string(), String::new(), 0));
         }
     }
-    let a = match parse_args(args, &opts, &["comando", "nome"], 1, 2) {
-        Ok(a) => a,
-        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
-        Err(e) => return usage_error(&e),
-    };
-    let command = a.posicionais[0].as_str();
+    match parse_args(&args, &OPTIONS, &["comando", "nome"], 1, 2) {
+        Ok(a) => Ok(a),
+        Err(e) if e == AJUDA => Err((USAGE.to_string(), String::new(), 0)),
+        Err(e) => Err(usage_error(&e)),
+    }
+}
+
+fn reject_command(command: &str, name: Option<&str>) -> Option<Reply> {
     let pointer = match command {
         "inicio" => Some("use passo <fase>/<passo>"),
         "show" => Some("use ver or estado"),
@@ -745,61 +734,38 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         _ => None,
     };
     if let Some(hint) = pointer {
-        return usage_error(&format!(
+        return Some(usage_error(&format!(
             "argument comando: unknown command '{command}'; {hint}"
-        ));
+        )));
     }
-    if ![
-        "estado",
-        "passo",
-        "fim",
-        "revertido",
-        "skip",
-        "evidencia",
-        "done",
-        "hold",
-        "lista",
-        "ver",
-        "limpar",
-    ]
-    .contains(&command)
-    {
-        return usage_error(&format!(
+    if !COMMANDS.contains(&command) {
+        return Some(usage_error(&format!(
             "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'revertido', 'skip', 'evidencia', 'done')"
-        ));
+        )));
     }
-    let name = a.posicionais.get(1).map(String::as_str);
-    if command == "estado" {
-        if let Some(extra) = name {
-            return usage_error(&format!(
-                "estado takes no positional argument; use: kf sp-journal estado --slug {extra}"
-            ));
-        }
+    match name {
+        Some(extra) if command == "estado" => Some(usage_error(&format!(
+            "estado takes no positional argument; use: kf sp-journal estado --slug {extra}"
+        ))),
+        _ => None,
     }
-    let sp = a.get("sp").map(PathBuf::from);
-    let cwd_root = || match a.get("raiz") {
+}
+
+fn listing_root(a: &crate::pyargs::Args) -> PathBuf {
+    match a.get("raiz") {
         Some(r) => PathBuf::from(r),
         None => default_root(),
-    };
-    if command == "lista" {
-        return crate::sp_journal_agent::lista(&cwd_root());
     }
-    if command == "limpar" {
-        return crate::sp_journal_agent::limpar(&cwd_root(), a.flag("aplicar"));
-    }
-    let slug_owned = match a.get("slug").filter(|s| !s.is_empty()) {
+}
+
+fn resolve_target(a: &crate::pyargs::Args) -> Result<Target, Reply> {
+    let slug = match a.get("slug").filter(|s| !s.is_empty()) {
         Some(s) => s.to_string(),
-        None => match crate::sp_journal_agent::infer_slug(
-            &a.get("raiz").map(PathBuf::from).unwrap_or_else(cwd_root),
-        ) {
-            Ok(s) => s,
-            Err(reply) => return reply,
-        },
+        None => crate::sp_journal_agent::infer_slug(&listing_root(a))?,
     };
-    let slug = slug_owned.as_str();
-    let (root, raiz_aviso) = match a.get("raiz") {
+    let (root, warning) = match a.get("raiz") {
         Some(r) => (PathBuf::from(r), String::new()),
-        None => match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
+        None => match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), &slug) {
             Ok(Some(p)) => (p, String::new()),
             Ok(None) => (default_root(), String::new()),
             Err(e) => (
@@ -810,95 +776,103 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             ),
         },
     };
-    let with_warning = |(o, e, rc): (String, String, i32)| (o, format!("{raiz_aviso}{e}"), rc);
-    if command == "hold" {
-        let (o, e, rc) = hold(&root, slug, &a);
-        return (o, format!("{raiz_aviso}{e}"), rc);
-    }
-    if command == "ver" {
-        return with_warning(crate::sp_journal_agent::ver(
-            &root,
-            slug,
-            a.get("n").unwrap_or("10"),
-        ));
-    }
+    Ok(Target {
+        root,
+        slug,
+        warning,
+    })
+}
+
+fn open_step(target: &Target, a: &crate::pyargs::Args) -> Reply {
+    let name = a.posicionais.get(1).map(String::as_str);
+    let given = name.or_else(|| a.get("passo")).unwrap_or("");
+    let sp = a.get("sp").map(PathBuf::from);
     let commit_dir = a.get("commit-dir").map(PathBuf::from);
-    if command == "passo" {
-        let given = name.or_else(|| a.get("passo")).unwrap_or("");
-        return with_warning(crate::sp_journal_agent::passo(
-            &root,
-            slug,
-            given,
-            a.get("fase"),
-            !a.flag("nao-idempotente"),
-            sp.as_deref(),
-            commit_dir.as_deref(),
-        ));
-    }
-    if command == "fim" && a.get("fase").is_none() && a.get("passo").is_none() {
-        return with_warning(crate::sp_journal_agent::fim(&root, slug));
-    }
-    if command == "done" {
-        let (Some(phase), Some(evidence)) = (a.get("fase"), a.get("evidencia")) else {
-            return usage_error("done exige --fase e --evidencia");
-        };
-        return match crate::phase_proof::done(&root, slug, phase, evidence) {
-            Ok(()) => (String::new(), raiz_aviso, 0),
-            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
-        };
-    }
-    if command == "evidencia" {
-        let (Some(phase), Some(cmd), Some(rc), Some(reference)) = (
-            a.get("fase"),
-            a.get("cmd"),
-            a.get("rc").and_then(|v| v.parse::<i32>().ok()),
-            a.get("ref"),
-        ) else {
-            return usage_error("evidencia exige --fase, --cmd, --rc (inteiro) e --ref");
-        };
-        let step = a.get("passo").filter(|s| !s.is_empty());
-        return match evidence_step(&root, slug, (phase, step), cmd, rc, reference) {
-            Ok(()) => (String::new(), raiz_aviso, 0),
-            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
-        };
-    }
-    if ["fim", "revertido", "skip"].contains(&command) {
-        let phase = match a.get("fase").filter(|s| !s.is_empty()) {
-            Some(p) => p,
-            None => return usage_error("--fase e --passo são obrigatórios"),
-        };
-        let step = match a.get("passo").filter(|s| !s.is_empty()) {
-            Some(p) => p,
-            None if command == "skip" => phase,
-            None => return usage_error("--fase e --passo são obrigatórios"),
-        };
-        if command == "skip" && a.get("motivo").unwrap_or("").is_empty() {
+    target.prefix_warning(crate::sp_journal_agent::passo(
+        &target.root,
+        &target.slug,
+        given,
+        a.get("fase"),
+        !a.flag("nao-idempotente"),
+        sp.as_deref(),
+        commit_dir.as_deref(),
+    ))
+}
+
+fn record_done(target: Target, a: &crate::pyargs::Args) -> Reply {
+    let (Some(phase), Some(evidence)) = (a.get("fase"), a.get("evidencia")) else {
+        return usage_error("done exige --fase e --evidencia");
+    };
+    let result = crate::phase_proof::done(&target.root, &target.slug, phase, evidence);
+    target.append_warning(result)
+}
+
+fn record_evidence(target: Target, a: &crate::pyargs::Args) -> Reply {
+    let (Some(phase), Some(cmd), Some(rc), Some(reference)) = (
+        a.get("fase"),
+        a.get("cmd"),
+        a.get("rc").and_then(|v| v.parse::<i32>().ok()),
+        a.get("ref"),
+    ) else {
+        return usage_error("evidencia exige --fase, --cmd, --rc (inteiro) e --ref");
+    };
+    let step = a.get("passo").filter(|s| !s.is_empty());
+    let result = evidence_step(
+        &target.root,
+        &target.slug,
+        (phase, step),
+        cmd,
+        rc,
+        reference,
+    );
+    target.append_warning(result)
+}
+
+fn optional_phase_skip(phase: &str) -> Option<String> {
+    let name = crate::phases::canonical_of(&crate::phases::normalise_phase(phase))
+        .filter(|p| !crate::phases::REQUIRED.contains(p))?;
+    Some(format!(
+        "aviso: phase '{name}' is optional, nothing recorded; if one of its steps is open, run kf sp-journal fim\n"
+    ))
+}
+
+fn close_step(target: Target, a: &crate::pyargs::Args, command: &str) -> Reply {
+    const MISSING: &str = "--fase e --passo são obrigatórios";
+    let Some(phase) = a.get("fase").filter(|s| !s.is_empty()) else {
+        return usage_error(MISSING);
+    };
+    let step = match a.get("passo").filter(|s| !s.is_empty()) {
+        Some(p) => p,
+        None if command == "skip" => phase,
+        None => return usage_error(MISSING),
+    };
+    let reason = a.get("motivo").unwrap_or("");
+    if command == "skip" {
+        if reason.is_empty() {
             return usage_error("--motivo é obrigatório em skip");
         }
-        if command == "skip" {
-            let optional = crate::phases::canonical_of(&crate::phases::normalise_phase(phase))
-                .filter(|p| !crate::phases::REQUIRED.contains(p));
-            if let Some(name) = optional {
-                let warning = format!(
-                    "aviso: phase '{name}' is optional, nothing recorded; if one of its steps is open, run kf sp-journal fim\n"
-                );
-                return (String::new(), format!("{warning}{raiz_aviso}"), 0);
-            }
+        if let Some(warning) = optional_phase_skip(phase) {
+            return (String::new(), format!("{warning}{}", target.warning), 0);
         }
-        let result = match command {
-            "fim" => finish(&root, slug, phase, step),
-            "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
-            _ => reverted(&root, slug, phase, step),
-        };
-        return match result {
-            Ok(()) => (String::new(), raiz_aviso, 0),
-            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
-        };
     }
-    if command == "estado" && !a.flag("legacy") {
-        return with_warning(crate::sp_journal_agent::estado(&root, slug, sp.as_deref()));
+    let result = match command {
+        "fim" => finish(&target.root, &target.slug, phase, step),
+        "skip" => skip(&target.root, &target.slug, phase, step, reason),
+        _ => reverted(&target.root, &target.slug, phase, step),
+    };
+    target.append_warning(result)
+}
+
+fn show_state(target: &Target, a: &crate::pyargs::Args) -> Reply {
+    let sp = a.get("sp").map(PathBuf::from);
+    if !a.flag("legacy") {
+        return target.prefix_warning(crate::sp_journal_agent::estado(
+            &target.root,
+            &target.slug,
+            sp.as_deref(),
+        ));
     }
-    let status = match state(&root, slug, sp.as_deref()) {
+    let status = match state(&target.root, &target.slug, sp.as_deref()) {
         Ok(s) => s,
         Err(e) => return (String::new(), format!("{e}\n"), 1),
     };
@@ -909,8 +883,45 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             quarantine.display()
         );
     }
-    err = format!("{raiz_aviso}{err}");
+    err = format!("{}{err}", target.warning);
     (format!("{}\n", dumps(&status_json(&status), false)), err, 0)
+}
+
+fn run_inner(args: &[String]) -> Reply {
+    let a = match parse_command(args) {
+        Ok(a) => a,
+        Err(reply) => return reply,
+    };
+    let command = a.posicionais[0].as_str();
+    if let Some(reply) = reject_command(command, a.posicionais.get(1).map(String::as_str)) {
+        return reply;
+    }
+    if command == "lista" {
+        return crate::sp_journal_agent::lista(&listing_root(&a));
+    }
+    if command == "limpar" {
+        return crate::sp_journal_agent::limpar(&listing_root(&a), a.flag("aplicar"));
+    }
+    let target = match resolve_target(&a) {
+        Ok(t) => t,
+        Err(reply) => return reply,
+    };
+    match command {
+        "hold" => target.prefix_warning(hold(&target.root, &target.slug, &a)),
+        "ver" => target.prefix_warning(crate::sp_journal_agent::ver(
+            &target.root,
+            &target.slug,
+            a.get("n").unwrap_or("10"),
+        )),
+        "passo" => open_step(&target, &a),
+        "fim" if a.get("fase").is_none() && a.get("passo").is_none() => {
+            target.prefix_warning(crate::sp_journal_agent::fim(&target.root, &target.slug))
+        }
+        "done" => record_done(target, &a),
+        "evidencia" => record_evidence(target, &a),
+        "fim" | "revertido" | "skip" => close_step(target, &a, command),
+        _ => show_state(&target, &a),
+    }
 }
 
 #[cfg(test)]
