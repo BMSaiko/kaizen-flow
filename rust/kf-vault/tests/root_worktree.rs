@@ -153,6 +153,14 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     std::env::set_var("KF_SP_ROOT", c.wt.join("sps"));
     let _cwd = CwdGuard::new(&c.wt);
     assert!(c.vault.starts_with(c.base.path()));
+    creates_sps_in_the_worktree(&c);
+    moves_and_reads_state_in_the_worktree(&c);
+    hands_off_from_the_worktree(&c);
+    closes_in_the_worktree(&c);
+    std::env::set_var("HOME", home_antigo);
+}
+
+fn creates_sps_in_the_worktree(c: &Cen) {
     let (_o, e, rc) = run(
         "sp-new",
         &[
@@ -178,7 +186,7 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
                 .collect::<Vec<_>>())
             .unwrap_or_default()
     );
-    master_limpo(&c);
+    master_limpo(c);
 
     let (_o, e, rc) = run(
         "sp-new",
@@ -201,8 +209,10 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
         mae.contains("- slug: proj-filho2-2026-12-16"),
         "--parent nao ligou o filho ao programa na worktree"
     );
-    master_limpo(&c);
+    master_limpo(c);
+}
 
+fn moves_and_reads_state_in_the_worktree(c: &Cen) {
     let (_o, e, rc) = run("sp-move", &["proj-filho-2026-12-16", "doing"]);
     assert_eq!(rc, 0, "sp-move falhou: {e}");
     assert!(
@@ -210,12 +220,14 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
             .exists(),
         "sp-move nao moveu dentro da worktree"
     );
-    master_limpo(&c);
+    master_limpo(c);
 
     let (_o, e, rc) = run("sp-estado", &["proj-filho-2026-12-16"]);
     assert_eq!(rc, 0, "sp-estado falhou: {e}");
-    master_limpo(&c);
+    master_limpo(c);
+}
 
+fn hands_off_from_the_worktree(c: &Cen) {
     let rc = kf_vault::cmd::sp_handoff::run(&[
         "--resolve".to_string(),
         "proj-filho-2026-12-16".to_string(),
@@ -236,8 +248,10 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
         "sp-handoff resolveu fora da worktree: {}",
         resolvido.display()
     );
-    master_limpo(&c);
+    master_limpo(c);
+}
 
+fn closes_in_the_worktree(c: &Cen) {
     let sp_path = c.wt.join("sps/proj/Doing/proj-filho-2026-12-16.md");
     let sp_texto = std::fs::read_to_string(&sp_path).unwrap();
     let sp_texto = sp_texto.replace("---\n# ", "gates:\n  - cmd: true\n---\n# ");
@@ -269,6 +283,5 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
                 .exists(),
         "sp-fechar nao tocou o SP na worktree"
     );
-    master_limpo(&c);
-    std::env::set_var("HOME", home_antigo);
+    master_limpo(c);
 }

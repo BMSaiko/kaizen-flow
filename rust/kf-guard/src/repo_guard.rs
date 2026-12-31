@@ -763,7 +763,7 @@ impl CommitScan {
         }
     }
 
-    fn git(&mut self, cmd: &Cmd, off: usize) -> Option<CommitHit> {
+    fn git_invocation(&mut self, cmd: &Cmd, off: usize) -> Option<CommitHit> {
         let (dir, i) = self.git_options(cmd, off);
         let sub = cmd.toks.get(i).map(String::as_str);
         let tail = cmd.toks.get(i + 1..).unwrap_or(&[]);
@@ -801,7 +801,7 @@ impl CommitScan {
         match p.name.as_str() {
             "export" => self.assign(cmd, &cmd.toks[p.off..], p.off),
             "cd" | "set-location" => self.change_dir(cmd, p.off),
-            "git" => return self.git(cmd, p.off),
+            "git" => return self.git_invocation(cmd, p.off),
             _ => {}
         }
         None

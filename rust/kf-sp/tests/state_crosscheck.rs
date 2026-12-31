@@ -99,8 +99,31 @@ fn arg_opt_str(args: &Value, key: &str) -> Option<String> {
 fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) -> Value {
     let fnome = op["fn"].as_str().unwrap_or_default();
     let args = op.get("args").cloned().unwrap_or_else(|| json!({}));
+    let result = match fnome {
+        "nome" | "slug" | "fila_id" | "campos" => parse_op(fnome, &args, agora),
+        "filas" | "remover_fila" | "filas_ativas" | "migrar_antigo" | "criar_fila" => {
+            queue_op(fnome, &args, root, agora)
+        }
+        _ => sp_op(fnome, &args, root, agora),
+    };
+    match result {
+        Ok(valor) => json!({"ok": true, "valor": valor}),
+        Err(e) => json!({
+            "ok": false,
+            "tipo": if e.no_slot { "SemVaga" } else { "ErroEstado" },
+            "erro": norm_msg(&e.msg, root, &root.join("antigo.json")),
+        }),
+    }
+}
+
+fn queue_op(
+    fnome: &str,
+    args: &Value,
+    root: &Path,
+    agora: Option<jiff::civil::DateTime>,
+) -> Result<Value, StateError> {
     let root_opt = Some(root);
-    let result: Result<Value, StateError> = (|| match fnome {
+    match fnome {
         "criar_fila" => {
             let limites = args.get("limites").and_then(Value::as_object).cloned();
             let ordem: Vec<String> = args
@@ -113,7 +136,7 @@ fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) ->
                 })
                 .unwrap_or_default();
             create_queue(
-                arg_opt_str(&args, "programa").as_deref(),
+                arg_opt_str(args, "programa").as_deref(),
                 args.get("modo")
                     .and_then(Value::as_str)
                     .unwrap_or("paralelo"),
@@ -124,55 +147,11 @@ fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) ->
             )
             .map(Value::String)
         }
-        "registar" => register(
-            arg_str(&args, "fila").unwrap_or_default().as_str(),
-            arg_str(&args, "slug").unwrap_or_default().as_str(),
-            root_opt,
-            agora,
-            &campos_de(&args),
-        )
-        .map(Value::Object),
-        "ler" => {
-            let fila = arg_str(&args, "fila").unwrap_or_default();
-            match arg_str(&args, "slug") {
-                Some(slug) => read_sp_of(&fila, &slug, root_opt).map(Value::Object),
-                None => read_queue(&fila, root_opt),
-            }
-        }
-        "procurar" => {
-            find(root, arg_str(&args, "slug").unwrap_or_default().as_str()).map(Value::String)
-        }
-        "vagas_livres" => Ok(Value::from(free_slots(root_opt))),
-        "transitar" => transition(
-            arg_str(&args, "slug").unwrap_or_default().as_str(),
-            &Change {
-                state: arg_str(&args, "estado").unwrap_or_default().as_str(),
-                msg: arg_opt_str(&args, "msg").as_deref(),
-                now: agora,
-                force_done: args
-                    .get("forcar_done")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                fields: &campos_de(&args),
-            },
-            arg_opt_str(&args, "fila").as_deref(),
-            root_opt,
-        )
-        .map(Value::Object),
-        "reclamar_vaga" => claim_slot(
-            arg_str(&args, "slug").unwrap_or_default().as_str(),
-            arg_opt_str(&args, "fila").as_deref(),
-            root_opt,
-            agora,
-            &campos_de(&args),
-        )
-        .map(Value::from),
         "filas" => Ok(Value::Array(queues(root_opt))),
-        "remover_fila" => remove_queue(
-            arg_str(&args, "fila").unwrap_or_default().as_str(),
-            root_opt,
-        )
-        .map(Value::from),
+        "remover_fila" => {
+            remove_queue(arg_str(args, "fila").unwrap_or_default().as_str(), root_opt)
+                .map(Value::from)
+        }
         "filas_ativas" => Ok(Value::Array(active_queues(root_opt))),
         "migrar_antigo" => {
             let path = if args.get("path").and_then(Value::as_str) == Some("antigo") {
@@ -185,8 +164,73 @@ fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) ->
                 None => Value::Null,
             })
         }
+        other => panic!("fn desconhecida: {other}"),
+    }
+}
+
+fn sp_op(
+    fnome: &str,
+    args: &Value,
+    root: &Path,
+    agora: Option<jiff::civil::DateTime>,
+) -> Result<Value, StateError> {
+    let root_opt = Some(root);
+    match fnome {
+        "registar" => register(
+            arg_str(args, "fila").unwrap_or_default().as_str(),
+            arg_str(args, "slug").unwrap_or_default().as_str(),
+            root_opt,
+            agora,
+            &campos_de(args),
+        )
+        .map(Value::Object),
+        "ler" => {
+            let fila = arg_str(args, "fila").unwrap_or_default();
+            match arg_str(args, "slug") {
+                Some(slug) => read_sp_of(&fila, &slug, root_opt).map(Value::Object),
+                None => read_queue(&fila, root_opt),
+            }
+        }
+        "procurar" => {
+            find(root, arg_str(args, "slug").unwrap_or_default().as_str()).map(Value::String)
+        }
+        "vagas_livres" => Ok(Value::from(free_slots(root_opt))),
+        "transitar" => transition(
+            arg_str(args, "slug").unwrap_or_default().as_str(),
+            &Change {
+                state: arg_str(args, "estado").unwrap_or_default().as_str(),
+                msg: arg_opt_str(args, "msg").as_deref(),
+                now: agora,
+                force_done: args
+                    .get("forcar_done")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                fields: &campos_de(args),
+            },
+            arg_opt_str(args, "fila").as_deref(),
+            root_opt,
+        )
+        .map(Value::Object),
+        "reclamar_vaga" => claim_slot(
+            arg_str(args, "slug").unwrap_or_default().as_str(),
+            arg_opt_str(args, "fila").as_deref(),
+            root_opt,
+            agora,
+            &campos_de(args),
+        )
+        .map(Value::from),
+        other => panic!("fn desconhecida: {other}"),
+    }
+}
+
+fn parse_op(
+    fnome: &str,
+    args: &Value,
+    agora: Option<jiff::civil::DateTime>,
+) -> Result<Value, StateError> {
+    match fnome {
         "nome" => {
-            let valor = arg_str(&args, "valor").unwrap_or_default();
+            let valor = arg_str(args, "valor").unwrap_or_default();
             name(
                 &valor,
                 args.get("que").and_then(Value::as_str).unwrap_or("fila"),
@@ -194,13 +238,13 @@ fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) ->
             Ok(Value::String(valor))
         }
         "slug" => {
-            let valor = arg_str(&args, "valor").unwrap_or_default();
+            let valor = arg_str(args, "valor").unwrap_or_default();
             check_slug(&valor)?;
             Ok(Value::String(valor))
         }
         "fila_id" => queue_id(args.get("programa"), agora).map(Value::String),
         "campos" => {
-            let campos = check_fields(&campos_de(&args))?;
+            let campos = check_fields(&campos_de(args))?;
             let mut out = Map::new();
             for (k, v) in campos {
                 out.insert(k, v.map_or(Value::Null, Value::String));
@@ -208,14 +252,6 @@ fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) ->
             Ok(Value::Object(out))
         }
         other => panic!("fn desconhecida: {other}"),
-    })();
-    match result {
-        Ok(valor) => json!({"ok": true, "valor": valor}),
-        Err(e) => json!({
-            "ok": false,
-            "tipo": if e.no_slot { "SemVaga" } else { "ErroEstado" },
-            "erro": norm_msg(&e.msg, root, &root.join("antigo.json")),
-        }),
     }
 }
 

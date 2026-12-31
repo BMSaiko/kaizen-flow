@@ -42,10 +42,6 @@ const COMMANDS: &[&str] = &[
     "git log; echo commit",
 ];
 
-fn git(dir: &Path, args: &[&str]) {
-    kf_test::git(dir, args);
-}
-
 fn write(root: &Path, relative: &str, text: &str) {
     let path = root.join(relative);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -64,9 +60,9 @@ fn vault(root: &Path) -> PathBuf {
     write(&vault, "sub/keep.txt", "k\n");
     write(&vault, "free/note.txt", "n\n");
     write(&vault, "knowledge/projects/a/b/SP/TODO/old.md", "o\n");
-    git(&vault, &["init", "-q", "-b", "master"]);
-    git(&vault, &["add", "-A"]);
-    git(&vault, &["commit", "-qm", "seed"]);
+    kf_test::git(&vault, &["init", "-q", "-b", "master"]);
+    kf_test::git(&vault, &["add", "-A"]);
+    kf_test::git(&vault, &["commit", "-qm", "seed"]);
     vault
 }
 
@@ -135,12 +131,12 @@ fn worktree_guard_keeps_its_recorded_decisions() {
     write(&vault, "knowledge/projects/a/b/SP/TODO/draft.md", "d\n");
     actual += &commands(&root, "draft");
     actual += &files(&root);
-    git(&vault, &["add", "knowledge/projects/a/b/SP/TODO/draft.md"]);
+    kf_test::git(&vault, &["add", "knowledge/projects/a/b/SP/TODO/draft.md"]);
     actual += &commands(&root, "staged-draft");
     write(&vault, "free/note.txt", "changed\n");
-    git(&vault, &["add", "free/note.txt"]);
+    kf_test::git(&vault, &["add", "free/note.txt"]);
     actual += &commands(&root, "staged-free");
-    git(&vault, &["mv", "moved.txt", "renamed.txt"]);
+    kf_test::git(&vault, &["mv", "moved.txt", "renamed.txt"]);
     write(&vault, "tracked.txt", "two\n");
     write(&vault, "new.txt", "new\n");
     actual += &commands(&root, "dirty");

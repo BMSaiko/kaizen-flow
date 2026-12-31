@@ -55,6 +55,22 @@ fn pr_close_rejects_bad_arguments_before_any_call() {
 
 #[test]
 fn self_update_exits_from_arguments_to_install() {
+    refuses_bad_arguments();
+    let base = tmp("self-update");
+    let repo = clone_without_cargo(&base);
+    skips_until_the_checkout_is_installable(&repo);
+    installs_and_reports_each_failure(&base, &repo);
+}
+
+fn self_update_in(repo: &Path, dry: bool) -> (String, String, i32) {
+    let mut args = vec!["--slug", "kaizenflow-x", "--repo", repo.to_str().unwrap()];
+    if dry {
+        args.push("--dry-run");
+    }
+    self_update::run(&strings(&args))
+}
+
+fn refuses_bad_arguments() {
     let usage = "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n";
     for args in [
         vec!["--slug"],
@@ -67,20 +83,13 @@ fn self_update_exits_from_arguments_to_install() {
     }
     let got = self_update::run(&strings(&["--slug", "foodlister-x"]));
     assert_eq!(got.0, "self-update: skipped (not a kaizenflow SP)\n");
+}
 
-    let base = tmp("self-update");
-    let run = |repo: &Path, dry: bool| {
-        let mut args = vec!["--slug", "kaizenflow-x", "--repo", repo.to_str().unwrap()];
-        if dry {
-            args.push("--dry-run");
-        }
-        self_update::run(&strings(&args))
-    };
-
+fn clone_without_cargo(base: &Path) -> std::path::PathBuf {
     let plain = base.join("plain");
     std::fs::create_dir_all(&plain).unwrap();
-    std::env::set_var("GIT_CEILING_DIRECTORIES", &base);
-    let (_, err, rc) = run(&plain, false);
+    std::env::set_var("GIT_CEILING_DIRECTORIES", base);
+    let (_, err, rc) = self_update_in(&plain, false);
     assert!(err.ends_with("has no Cargo.toml\n"), "{err}");
     assert_eq!(rc, 1);
 
@@ -102,7 +111,7 @@ fn self_update_exits_from_arguments_to_install() {
     git(&origin, &commit);
     let repo = base.join("clone");
     git(
-        &base,
+        base,
         &[
             "clone",
             "-q",
@@ -110,26 +119,29 @@ fn self_update_exits_from_arguments_to_install() {
             repo.to_str().unwrap(),
         ],
     );
+    repo
+}
 
-    let (_, err, rc) = run(&repo, true);
+fn skips_until_the_checkout_is_installable(repo: &Path) {
+    let (_, err, rc) = self_update_in(repo, true);
     assert!(err.ends_with("has no Cargo.toml\n"), "{err}");
     assert_eq!(rc, 1);
-    let (_, err, rc) = run(&repo, false);
+    let (_, err, rc) = self_update_in(repo, false);
     assert!(err.ends_with("has no Cargo.toml\n"), "{err}");
     assert_eq!(rc, 1);
 
-    git(&repo, &["checkout", "-q", "-b", "side"]);
-    let (_, err, rc) = run(&repo, false);
+    git(repo, &["checkout", "-q", "-b", "side"]);
+    let (_, err, rc) = self_update_in(repo, false);
     assert!(
         err.ends_with("is on 'side', not main; install skipped\n"),
         "{err}"
     );
     assert_eq!(rc, 1);
-    git(&repo, &["checkout", "-q", "main"]);
+    git(repo, &["checkout", "-q", "main"]);
 
     std::fs::create_dir_all(repo.join("rust/kf")).unwrap();
     std::fs::write(repo.join("rust/kf/Cargo.toml"), "").unwrap();
-    let (out, _, rc) = run(&repo, true);
+    let (out, _, rc) = self_update_in(repo, true);
     assert_eq!(rc, 0);
     assert!(out.starts_with("self-update: would sync "), "{out}");
     assert!(
@@ -140,7 +152,9 @@ fn self_update_exits_from_arguments_to_install() {
         out.ends_with("self-update: would run kf link --apply --home\n"),
         "{out}"
     );
+}
 
+fn installs_and_reports_each_failure(base: &Path, repo: &Path) {
     let bin = base.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let script = |name: &str, body: &str| {
@@ -154,13 +168,13 @@ fn self_update_exits_from_arguments_to_install() {
     std::env::set_var("PATH", format!("{}:{path}", bin.display()));
 
     script("cargo", "exit 3");
-    let (_, err, rc) = run(&repo, false);
+    let (_, err, rc) = self_update_in(repo, false);
     assert_eq!(err, "self-update: cargo install failed (rc 3)\n");
     assert_eq!(rc, 1);
 
     script("cargo", "exit 0");
     std::env::set_var("KF_BIN", script("kf-fake", "echo linked"));
-    let (out, err, rc) = run(&repo, false);
+    let (out, err, rc) = self_update_in(repo, false);
     assert_eq!((err.as_str(), rc), ("", 0));
     assert!(
         out.starts_with("self-update: kf installed from main@"),
@@ -168,8 +182,8 @@ fn self_update_exits_from_arguments_to_install() {
     );
     assert!(out.ends_with("\nlinked\n"), "{out}");
 
-    git(&repo, &["remote", "set-url", "origin", "/nonexistent"]);
-    let (_, err, rc) = run(&repo, false);
+    git(repo, &["remote", "set-url", "origin", "/nonexistent"]);
+    let (_, err, rc) = self_update_in(repo, false);
     assert!(
         err.contains("is not up to date with origin/main ("),
         "{err}"

@@ -90,6 +90,24 @@ fn commit_pronto(repo: &Path) {
 
 #[test]
 fn release_golden_do_python_removido() {
+    let root = fake_release_environment();
+    let golden: Value = serde_json::from_str(include_str!("fixtures/release_golden.json")).unwrap();
+    let mut suite = Suite {
+        root,
+        golden,
+        count: 0,
+    };
+    plan_cases(&mut suite);
+    prepare_cases(&mut suite);
+    publish_cases(&mut suite);
+
+    for args in [vec!["xpto"], vec![], vec!["plan", "--nada"]] {
+        let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        assert_eq!(run_cli(&a).2, 2, "{args:?}");
+    }
+}
+
+fn fake_release_environment() -> std::path::PathBuf {
     let root = kf_test::scratch(&format!("kf-release-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
@@ -114,88 +132,121 @@ fn release_golden_do_python_removido() {
     std::env::set_var("GIT_COMMITTER_EMAIL", "t@t");
     std::env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
     std::env::set_var("GIT_CONFIG_SYSTEM", "/dev/null");
+    root
+}
 
-    let golden: Value = serde_json::from_str(include_str!("fixtures/release_golden.json")).unwrap();
-    let mut n = 0;
-    let mut caso = |nome: &str,
-                    commits: &[(&str, &str)],
-                    o: Opts,
-                    args: &[&str],
-                    preparar: &dyn Fn(&Path, &Path)| {
-        n += 1;
-        let base = root.join(format!("c{n}"));
+const FIX: [(&str, &str); 1] = [("fix: a", "")];
+const FEAT: [(&str, &str); 2] = [("fix: a", ""), ("feat(x): b", "")];
+const PLAN: [&str; 3] = ["plan", "--data", "2026-02-02"];
+
+fn std_opts() -> Opts {
+    Opts {
+        changelog: CL,
+        tag: true,
+    }
+}
+
+fn untouched(_: &Path, _: &Path) {}
+
+struct Suite {
+    root: std::path::PathBuf,
+    golden: Value,
+    count: u32,
+}
+
+impl Suite {
+    fn caso(
+        &mut self,
+        nome: &str,
+        commits: &[(&str, &str)],
+        o: Opts,
+        args: &[&str],
+        preparar: &dyn Fn(&Path, &Path),
+    ) {
+        self.count += 1;
+        let base = self.root.join(format!("c{}", self.count));
         fs::create_dir_all(&base).unwrap();
         let r = repo(&base, commits, &o);
         preparar(&r, &base);
         let (rc, out) = run(&base, &r, args);
-        let esperado = &golden[nome];
+        let esperado = &self.golden[nome];
         assert_eq!(esperado[0].as_i64().unwrap() as i32, rc, "{nome} rc");
         assert_eq!(esperado[1].as_str().unwrap(), out, "{nome} stdout");
-    };
-    let nada = |_: &Path, _: &Path| {};
-    let std_o = || Opts {
-        changelog: CL,
-        tag: true,
-    };
-    let fix = [("fix: a", "")];
-    let feat = [("fix: a", ""), ("feat(x): b", "")];
-    let plan = ["plan", "--data", "2026-02-02"];
+    }
+}
 
-    caso("plan_nada", &[("docs: x", "")], std_o(), &plan, &nada);
-    caso("plan_fix", &fix, std_o(), &plan, &nada);
-    caso("plan_feat", &feat, std_o(), &plan, &nada);
-    caso("plan_breaking", &[("feat!: c", "")], std_o(), &plan, &nada);
-    caso(
+fn plan_cases(suite: &mut Suite) {
+    suite.caso(
+        "plan_nada",
+        &[("docs: x", "")],
+        std_opts(),
+        &PLAN,
+        &untouched,
+    );
+    suite.caso("plan_fix", &FIX, std_opts(), &PLAN, &untouched);
+    suite.caso("plan_feat", &FEAT, std_opts(), &PLAN, &untouched);
+    suite.caso(
+        "plan_breaking",
+        &[("feat!: c", "")],
+        std_opts(),
+        &PLAN,
+        &untouched,
+    );
+    suite.caso(
         "plan_breaking-corpo",
         &[("docs: x", "BREAKING CHANGE: y")],
-        std_o(),
-        &plan,
-        &nada,
+        std_opts(),
+        &PLAN,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "plan_entradas",
-        &feat,
+        &FEAT,
         Opts {
             changelog: CL_ENTRADAS,
             tag: true,
         },
-        &plan,
-        &nada,
+        &PLAN,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "plan_sem-unreleased",
-        &fix,
+        &FIX,
         Opts {
             changelog: "# C\n\n## [1.0.0] - x\n",
             tag: true,
         },
-        &plan,
-        &nada,
+        &PLAN,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "plan_sem-tag",
-        &fix,
+        &FIX,
         Opts {
             changelog: CL,
             tag: false,
         },
-        &plan,
-        &nada,
+        &PLAN,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "plan_so-docs-vazio",
         &[("feat: z", "")],
         Opts {
             changelog: "# C\n\n## [Unreleased]\n",
             tag: true,
         },
-        &plan,
-        &nada,
+        &PLAN,
+        &untouched,
     );
-    caso(
+}
+
+fn prepare_cases(suite: &mut Suite) {
+    let gh_failure = suite.root.join("gh-falha");
+    suite.caso(
         "prepare_ok",
-        &feat,
-        std_o(),
+        &FEAT,
+        std_opts(),
         &[
             "prepare",
             "--data",
@@ -205,12 +256,12 @@ fn release_golden_do_python_removido() {
             "--gate",
             "echo ola",
         ],
-        &nada,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "prepare_vermelho",
-        &fix,
-        std_o(),
+        &FIX,
+        std_opts(),
         &[
             "prepare",
             "--data",
@@ -220,53 +271,57 @@ fn release_golden_do_python_removido() {
             "--gate",
             "false",
         ],
-        &nada,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "prepare_gh",
-        &fix,
-        std_o(),
+        &FIX,
+        std_opts(),
         &["prepare", "--data", "2026-02-02", "--gate", "true"],
-        &|_, _| fs::write(root.join("gh-falha"), "").unwrap(),
+        &|_, _| fs::write(&gh_failure, "").unwrap(),
     );
-    fs::remove_file(root.join("gh-falha")).unwrap();
-    caso("prepare_suja", &fix, std_o(), &["prepare"], &|r, _| {
+    fs::remove_file(gh_failure).unwrap();
+    suite.caso("prepare_suja", &FIX, std_opts(), &["prepare"], &|r, _| {
         fs::write(r.join("sujo.txt"), "x").unwrap()
     });
-    caso(
+    suite.caso(
         "prepare_nada",
         &[("docs: x", "")],
-        std_o(),
+        std_opts(),
         &["prepare"],
-        &nada,
+        &untouched,
     );
-    caso("publish_sem_confirmo", &fix, std_o(), &["publish"], &nada);
-    caso(
+}
+
+fn publish_cases(suite: &mut Suite) {
+    suite.caso(
+        "publish_sem_confirmo",
+        &FIX,
+        std_opts(),
+        &["publish"],
+        &untouched,
+    );
+    suite.caso(
         "publish_ok",
-        &fix,
-        std_o(),
+        &FIX,
+        std_opts(),
         &["publish", "--confirmo"],
         &|r, _| commit_pronto(r),
     );
-    caso(
+    suite.caso(
         "publish_tag_existe",
-        &fix,
-        std_o(),
+        &FIX,
+        std_opts(),
         &["publish", "--confirmo"],
-        &nada,
+        &untouched,
     );
-    caso(
+    suite.caso(
         "publish_outro_ramo",
-        &fix,
-        std_o(),
+        &FIX,
+        std_opts(),
         &["publish", "--confirmo"],
         &|r, _| {
             kf_test::git(r, &["switch", "-q", "-c", "outro"]);
         },
     );
-
-    for args in [vec!["xpto"], vec![], vec!["plan", "--nada"]] {
-        let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
-        assert_eq!(run_cli(&a).2, 2, "{args:?}");
-    }
 }
