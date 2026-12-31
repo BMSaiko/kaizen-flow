@@ -311,7 +311,10 @@ pub fn mutate(
         if started.elapsed() >= budget {
             break;
         }
-        let original = &originals.iter().find(|(f, _)| *f == m.file).unwrap().1;
+        let (_, original) = originals
+            .iter()
+            .find(|(f, _)| *f == m.file)
+            .ok_or_else(|| format!("{}: original content missing", m.file))?;
         let Some(mutated) = apply(original, &m) else {
             continue;
         };

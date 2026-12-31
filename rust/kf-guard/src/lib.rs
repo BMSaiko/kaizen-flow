@@ -366,15 +366,16 @@ fn segmentos_sep(cmd: &str) -> Vec<(Vec<String>, String)> {
     let cmd = spaced(cmd);
     let cmd = cmd.as_str();
     let toks = shlex(cmd).unwrap_or_else(|| cmd.split_whitespace().map(String::from).collect());
-    let mut segs: Vec<(Vec<String>, String)> = vec![(vec![], String::new())];
+    let mut segs: Vec<(Vec<String>, String)> = Vec::new();
+    let mut current = Vec::new();
     for t in toks {
         if matches!(t.as_str(), "&&" | "||" | ";" | "|") {
-            segs.last_mut().unwrap().1 = t;
-            segs.push((vec![], String::new()));
+            segs.push((std::mem::take(&mut current), t));
         } else {
-            segs.last_mut().unwrap().0.push(t);
+            current.push(t);
         }
     }
+    segs.push((current, String::new()));
     segs.into_iter().filter(|(s, _)| !s.is_empty()).collect()
 }
 

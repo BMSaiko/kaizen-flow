@@ -40,6 +40,10 @@ pub struct Hit {
     pub rule: String,
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "the rules file is embedded at build time and every rule test parses it"
+)]
 fn rules() -> &'static Rules {
     static R: OnceLock<Rules> = OnceLock::new();
     R.get_or_init(|| toml::from_str(include_str!("../guard-rules.toml")).expect("guard rules"))
