@@ -523,45 +523,18 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("sp-resume", args, run_inner(args))
 }
 
+const OPTIONS: [Opt; 7] = [
+    Opt::value("raiz"),
+    Opt::value("from"),
+    Opt::switch("restart"),
+    Opt::switch("sim"),
+    Opt::switch("lock"),
+    Opt::switch("unlock"),
+    Opt::value("painel"),
+];
+
 fn run_inner(args: &[String]) -> (String, String, i32) {
-    let opts = [
-        Opt {
-            nome: "raiz",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "from",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "restart",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "sim",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "lock",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "unlock",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "painel",
-            valor: true,
-            obrigatoria: false,
-        },
-    ];
-    let a = match parse_args(args, &opts, &["slug"], 0, 1) {
+    let a = match parse_args(args, &OPTIONS, &["slug"], 0, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
             return (

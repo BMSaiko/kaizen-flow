@@ -175,6 +175,23 @@ pub fn estado(
     behind: u32,
 ) -> String {
     let sps = crate::sp_resolve::central_sps();
+    let target = match locate(&sps, reference, project) {
+        Ok(t) => t,
+        Err(message) => return message,
+    };
+    let text = crate::pytext::universal_newlines(&String::from_utf8_lossy(
+        &std::fs::read(&target.path).unwrap_or_default(),
+    ));
+    let fm = parse(&text).unwrap_or_default();
+    let mut out = summary_lines(&sps, target, &text, &fm);
+    append_plan_notes(&mut out, &sps, target, &fm);
+    append_progress(&mut out, &text, git_lines);
+    append_git(&mut out, git_lines, behind);
+    out.truncate(MAX_LINES);
+    out.join("\n")
+}
+
+fn locate<'a>(sps: &'a [Sp], reference: &str, project: Option<&str>) -> Result<&'a Sp, String> {
     let by_path: Vec<&Sp> = if reference.ends_with(".md") {
         let wanted = std::fs::canonicalize(reference).ok();
         sps.iter()
@@ -184,7 +201,7 @@ pub fn estado(
         Vec::new()
     };
     let found = if by_path.is_empty() {
-        find(&sps, reference, project)
+        find(sps, reference, project)
     } else {
         by_path
     };
@@ -193,21 +210,25 @@ pub fn estado(
             .iter()
             .map(|s| format!("{} [{}]", s.slug, s.project))
             .collect();
-        return format!(
+        return Err(format!(
             "SP ambíguo: {reference} ({}); usar o slug completo ou --project",
             names.join(", ")
-        );
+        ));
     }
-    let Some(target) = found.first().copied() else {
-        return format!(
+    found.first().copied().ok_or_else(|| {
+        format!(
             "SP não encontrado: {reference}{}",
             crate::sp_resolve::MIGRATE_HINT
-        );
-    };
-    let text = crate::pytext::universal_newlines(&String::from_utf8_lossy(
-        &std::fs::read(&target.path).unwrap_or_default(),
-    ));
-    let fm = parse(&text).unwrap_or_default();
+        )
+    })
+}
+
+fn summary_lines(
+    sps: &[Sp],
+    target: &Sp,
+    text: &str,
+    fm: &crate::frontmatter::Frontmatter,
+) -> Vec<String> {
     let done: HashSet<&str> = sps
         .iter()
         .filter(|s| s.status == "Done")
@@ -222,36 +243,15 @@ pub fn estado(
 
     let criteria = kf_core::rx!(r"(?m)^- \[([ xX])\]");
     let checked = criteria
-        .captures_iter(&section(&text, "4."))
+        .captures_iter(&section(text, "4."))
         .filter(|c| c[1].eq_ignore_ascii_case("x"))
         .count();
-    let total = criteria.captures_iter(&section(&text, "4.")).count();
+    let total = criteria.captures_iter(&section(text, "4.")).count();
     let step_re = kf_core::rx!(r"(?m)^\d+\.\s+(.*)");
     let steps: Vec<String> = step_re
-        .captures_iter(&section(&text, "7."))
+        .captures_iter(&section(text, "7."))
         .map(|c| c[1].to_string())
         .collect();
-    let progress_all: Vec<String> = splitlines(&section(&text, "Progresso"))
-        .into_iter()
-        .filter(|l| !strip(l).is_empty())
-        .map(str::to_string)
-        .collect();
-    let mut progress = progress_brief(&progress_all);
-    let git_files: Vec<String> = git_lines.iter().skip(1).cloned().collect();
-    if let Some(w) = stale_progress(&progress_all, &git_files) {
-        progress.push(w);
-    }
-    let branch = git_lines.first().map_or("?", String::as_str);
-    let files: &[String] = if git_lines.is_empty() {
-        &[]
-    } else {
-        &git_lines[1..]
-    };
-
-    let children = sps
-        .iter()
-        .filter(|s| s.parent == target.slug && s.project == target.project)
-        .count();
     let deps = if unmet.is_empty() {
         (if target.depends_on.is_empty() {
             "-"
@@ -262,7 +262,7 @@ pub fn estado(
     } else {
         format!("por cumprir {}", unmet.join(", "))
     };
-    let mut out = vec![
+    vec![
         format!(
             "{} · {} · {} · {} · modo {}",
             target.slug,
@@ -283,7 +283,7 @@ pub fn estado(
         ),
         format!(
             "critérios: {checked}/{total} · gates: {} · michi: {}",
-            parse_gates(&text).len(),
+            parse_gates(text).len(),
             Some(fm.texto("michi_modelo"))
                 .filter(|m| !m.is_empty())
                 .unwrap_or("default")
@@ -298,7 +298,19 @@ pub fn estado(
                 .collect::<Vec<_>>()
                 .join(" | ")
         ),
-    ];
+    ]
+}
+
+fn append_plan_notes(
+    out: &mut Vec<String>,
+    sps: &[Sp],
+    target: &Sp,
+    fm: &crate::frontmatter::Frontmatter,
+) {
+    let children = sps
+        .iter()
+        .filter(|s| s.parent == target.slug && s.project == target.project)
+        .count();
     if strip(fm.texto("spike")) == "incerto" {
         out.push(format!(
             "spike: incerto · max_requests {} · antes do plano",
@@ -319,22 +331,43 @@ pub fn estado(
             }
         ));
     }
+}
+
+fn append_progress(out: &mut Vec<String>, text: &str, git_lines: &[String]) {
+    let progress_all: Vec<String> = splitlines(&section(text, "Progresso"))
+        .into_iter()
+        .filter(|l| !strip(l).is_empty())
+        .map(str::to_string)
+        .collect();
+    let mut progress = progress_brief(&progress_all);
+    let git_files: Vec<String> = git_lines.iter().skip(1).cloned().collect();
+    if let Some(w) = stale_progress(&progress_all, &git_files) {
+        progress.push(w);
+    }
     if !progress.is_empty() {
         out.push("progresso:".to_string());
         out.extend(progress.iter().map(|l| format!("  {}", strip(l))));
     }
+}
+
+fn append_git(out: &mut Vec<String>, git_lines: &[String], behind: u32) {
     if behind > 0 {
         out.push(format!(
             "⚠ ramo {behind} commits atrás de master: git merge master antes de criar SP"
         ));
     }
+    let branch = git_lines.first().map_or("?", String::as_str);
+    let files: &[String] = if git_lines.is_empty() {
+        &[]
+    } else {
+        &git_lines[1..]
+    };
+
     out.push(format!("git: {branch} · {} alterados", files.len()));
     out.extend(files.iter().take(MAX_FILES).map(|l| format!("  {l}")));
     if files.len() > MAX_FILES {
         out.push(format!("  … +{}", files.len() - MAX_FILES));
     }
-    out.truncate(MAX_LINES);
-    out.join("\n")
 }
 
 pub const USAGE: &str = "usage: kf sp-estado [-h] [--project PROJECT] [--msg MSG] [--fila FILA] [--root ROOT] [--listar] [--json] [--todas] [--migrar] [--antigo ANTIGO] [sp] [estado]\n";
@@ -517,55 +550,20 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("sp-estado", args, run_inner(args))
 }
 
+const OPTIONS: [Opt; 9] = [
+    Opt::value("project"),
+    Opt::value("msg"),
+    Opt::value("fila"),
+    Opt::value("root"),
+    Opt::switch("listar"),
+    Opt::switch("json"),
+    Opt::switch("todas"),
+    Opt::switch("migrar"),
+    Opt::value("antigo"),
+];
+
 fn run_inner(args: &[String]) -> (String, String, i32) {
-    let opts = [
-        Opt {
-            nome: "project",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "msg",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "fila",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "root",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "listar",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "json",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "todas",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "migrar",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "antigo",
-            valor: true,
-            obrigatoria: false,
-        },
-    ];
-    let a = match parse_args(args, &opts, &["sp", "estado"], 0, 2) {
+    let a = match parse_args(args, &OPTIONS, &["sp", "estado"], 0, 2) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
         Err(e) => return usage_error(&e),
@@ -573,54 +571,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     let root = a.get("root").map(std::path::PathBuf::from);
     let new_state = a.posicionais.get(1).map(String::as_str);
     if a.flag("listar") || a.flag("migrar") || new_state.is_some() {
-        if a.flag("listar") {
-            return (
-                format!(
-                    "{}\n",
-                    list(root.as_deref(), a.flag("json"), a.flag("todas"))
-                ),
-                String::new(),
-                0,
-            );
-        }
-        if a.flag("migrar") {
-            let old = a.get("antigo").map(std::path::PathBuf::from);
-            return match crate::state_migration::migrate_old(old.as_deref(), root.as_deref(), None)
-            {
-                Ok(Some(id)) => (format!("migrado para a fila {id}\n"), String::new(), 0),
-                Ok(None) => (
-                    "sem estado antigo: nada a migrar\n".to_string(),
-                    String::new(),
-                    0,
-                ),
-                Err(e) => (String::new(), format!("{}\n", refusal(&e)), 1),
-            };
-        }
-        let slug = a.posicionais.first().map_or("", String::as_str);
-        return match pe::transition(
-            slug,
-            &pe::Change {
-                state: new_state.unwrap_or(""),
-                msg: a.get("msg"),
-                now: None,
-                force_done: false,
-                fields: &Default::default(),
-            },
-            a.get("fila"),
-            root.as_deref(),
-        ) {
-            Ok(sp) => (
-                format!(
-                    "{} · {} · fila {}\n",
-                    sp["slug"].as_str().unwrap_or(""),
-                    sp["estado"].as_str().unwrap_or(""),
-                    sp["fila"].as_str().unwrap_or("")
-                ),
-                String::new(),
-                0,
-            ),
-            Err(e) => (String::new(), format!("{}\n", refusal(&e)), 1),
-        };
+        return queue_command(&a, root.as_deref(), new_state);
     }
     let Some(reference) = a.posicionais.first() else {
         return usage_error("falta o slug (ou --listar / --migrar)");
@@ -641,6 +592,58 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         0
     };
     (format!("{out}\n"), String::new(), rc)
+}
+
+fn queue_command(
+    a: &crate::pyargs::Args,
+    root: Option<&Path>,
+    new_state: Option<&str>,
+) -> (String, String, i32) {
+    if a.flag("listar") {
+        return (
+            format!("{}\n", list(root, a.flag("json"), a.flag("todas"))),
+            String::new(),
+            0,
+        );
+    }
+    if a.flag("migrar") {
+        let old = a.get("antigo").map(std::path::PathBuf::from);
+        return match crate::state_migration::migrate_old(old.as_deref(), root, None) {
+            Ok(Some(id)) => (format!("migrado para a fila {id}\n"), String::new(), 0),
+            Ok(None) => (
+                "sem estado antigo: nada a migrar\n".to_string(),
+                String::new(),
+                0,
+            ),
+            Err(e) => (String::new(), format!("{}\n", refusal(&e)), 1),
+        };
+    }
+
+    let slug = a.posicionais.first().map_or("", String::as_str);
+    match pe::transition(
+        slug,
+        &pe::Change {
+            state: new_state.unwrap_or(""),
+            msg: a.get("msg"),
+            now: None,
+            force_done: false,
+            fields: &Default::default(),
+        },
+        a.get("fila"),
+        root,
+    ) {
+        Ok(sp) => (
+            format!(
+                "{} · {} · fila {}\n",
+                sp["slug"].as_str().unwrap_or(""),
+                sp["estado"].as_str().unwrap_or(""),
+                sp["fila"].as_str().unwrap_or("")
+            ),
+            String::new(),
+            0,
+        ),
+        Err(e) => (String::new(), format!("{}\n", refusal(&e)), 1),
+    }
 }
 
 #[cfg(test)]

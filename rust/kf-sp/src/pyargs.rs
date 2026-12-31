@@ -10,6 +10,24 @@ pub struct Opt {
     pub obrigatoria: bool,
 }
 
+impl Opt {
+    pub const fn value(nome: &'static str) -> Self {
+        Self {
+            nome,
+            valor: true,
+            obrigatoria: false,
+        }
+    }
+
+    pub const fn switch(nome: &'static str) -> Self {
+        Self {
+            nome,
+            valor: false,
+            obrigatoria: false,
+        }
+    }
+}
+
 /// Resultado de [`parse`].
 #[derive(Default, Debug)]
 pub struct Args {

@@ -630,39 +630,23 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("sp-journal", args, run_inner(args))
 }
 
-const fn value(nome: &'static str) -> Opt {
-    Opt {
-        nome,
-        valor: true,
-        obrigatoria: false,
-    }
-}
-
-const fn switch(nome: &'static str) -> Opt {
-    Opt {
-        nome,
-        valor: false,
-        obrigatoria: false,
-    }
-}
-
 const OPTIONS: [Opt; 16] = [
-    value("slug"),
-    switch("legacy"),
-    switch("aplicar"),
-    value("n"),
-    value("raiz"),
-    value("fase"),
-    value("passo"),
-    value("motivo"),
-    switch("nao-idempotente"),
-    value("sp"),
-    value("painel"),
-    value("commit-dir"),
-    value("cmd"),
-    value("rc"),
-    value("ref"),
-    value("evidencia"),
+    Opt::value("slug"),
+    Opt::switch("legacy"),
+    Opt::switch("aplicar"),
+    Opt::value("n"),
+    Opt::value("raiz"),
+    Opt::value("fase"),
+    Opt::value("passo"),
+    Opt::value("motivo"),
+    Opt::switch("nao-idempotente"),
+    Opt::value("sp"),
+    Opt::value("painel"),
+    Opt::value("commit-dir"),
+    Opt::value("cmd"),
+    Opt::value("rc"),
+    Opt::value("ref"),
+    Opt::value("evidencia"),
 ];
 
 const COMMANDS: [&str; 11] = [
