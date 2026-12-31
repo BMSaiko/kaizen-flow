@@ -13,6 +13,7 @@ use crate::cmd::handoff_pane::{Caller, Delivery, Outlets};
 use crate::loop_state;
 use crate::root;
 use kf_orq::handoff_policy as policy;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
@@ -127,141 +128,126 @@ fn parse(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-fn execute(a: Args) -> Res<()> {
-    let env = pane::process_env();
-    let agent = a
-        .agent
+fn run_write(a: &Args, env: &HashMap<String, String>) -> Res<()> {
+    let file = a
+        .file
+        .as_deref()
+        .ok_or_else(|| HandoffError("--write exige --file".into()))?;
+    let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+    let extra = if has_verify_block(&body) {
+        v2_problems(&body)
+    } else {
+        Vec::new()
+    };
+    let epoch = crate::time::agora();
+    let loops = loop_state::handoff_block(None, epoch, None);
+    let dir = a.dir.clone().map(PathBuf::from).unwrap_or_else(default_dir);
+    let session = crate::loops::session_id();
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let guard = Guard {
+        cwd: &cwd,
+        session: session.as_deref(),
+        epoch,
+        pane: pane::current_pane(env),
+    };
+    let (path, halted) = write_guarded(&dir, &body, &a.slug, &loops, now_epoch(), &guard, extra)?;
+    println!("{}", path.display());
+    if halted {
+        eprintln!("aviso: {}", policy::halt_message());
+    }
+    Ok(())
+}
+
+fn run_precompact(a: &Args) -> Res<()> {
+    let search = a
+        .dir
         .clone()
-        .unwrap_or_else(|| pane::pane_agent(&env).to_string());
-    if a.auto && a.launch.is_none() {
-        return err("--auto só com --launch");
+        .map(PathBuf::from)
+        .unwrap_or_else(root::vault_root);
+    let handoffs = default_dir();
+    match precompact_run(&search, Some(&a.slug), &handoffs)? {
+        Some(path) => println!("{}", path.display()),
+        None => eprintln!("sem progresso para passar: handoff não escrito"),
     }
-    if a.write {
-        let file = a
-            .file
-            .as_deref()
-            .ok_or_else(|| HandoffError("--write exige --file".into()))?;
-        let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-        let extra = if has_verify_block(&body) {
-            v2_problems(&body)
-        } else {
-            Vec::new()
-        };
-        let epoch = crate::time::agora();
-        let loops = loop_state::handoff_block(None, epoch, None);
-        let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
-        let session = crate::loops::session_id();
-        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        let guard = Guard {
-            cwd: &cwd,
-            session: session.as_deref(),
-            epoch,
-            pane: pane::current_pane(&env),
-        };
-        let (path, halted) =
-            write_guarded(&dir, &body, &a.slug, &loops, now_epoch(), &guard, extra)?;
-        println!("{}", path.display());
-        if halted {
-            eprintln!("aviso: {}", policy::halt_message());
-        }
+    Ok(())
+}
+
+fn run_verify(p: &str) -> Res<()> {
+    let report = verify(Path::new(p))?;
+    if report.failures.is_empty() {
+        println!("verify ok: {} asserções", report.checked);
         return Ok(());
     }
-    if a.stats {
-        println!(
-            "{}",
-            super::stats::run(a.days.unwrap_or(super::stats::DEFAULT_DAYS))
-        );
-        return Ok(());
+    for f in &report.failures {
+        eprintln!("verify: {f}");
     }
-    if a.precompact {
-        let search = a
-            .dir
-            .clone()
-            .map(PathBuf::from)
-            .unwrap_or_else(root::vault_root);
-        let handoffs = default_dir();
-        match precompact_run(&search, Some(&a.slug), &handoffs)? {
-            Some(path) => println!("{}", path.display()),
-            None => eprintln!("sem progresso para passar: handoff não escrito"),
+    err(format!(
+        "verify falhou: {} de {} asserções",
+        report.failures.len(),
+        report.checked
+    ))
+}
+
+fn run_wait(p: &str) -> Res<()> {
+    let path = check(Path::new(p))?;
+    let log = std::env::temp_dir().join("handoff-wait.log");
+    let result = wait_claim(
+        &path,
+        CLAIM_TIMEOUT_SECS,
+        &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+        &now_epoch,
+    );
+    match result {
+        Ok(()) => {
+            println!("claim em tempo: {}", path.display());
+            Ok(())
         }
-        return Ok(());
-    }
-    if let Some(p) = &a.claim {
-        let epoch = crate::time::agora();
-        let claimed = claim(Path::new(p), &crate::time::iso_z(epoch))?;
-        println!("{}", claimed.display());
-        return Ok(());
-    }
-    if let Some(p) = &a.verify {
-        let report = verify(Path::new(p))?;
-        if report.failures.is_empty() {
-            println!("verify ok: {} asserções", report.checked);
-            return Ok(());
+        Err(e) => {
+            alert(&e.0, &log);
+            Err(e)
         }
-        for f in &report.failures {
-            eprintln!("verify: {f}");
-        }
-        return err(format!(
-            "verify falhou: {} de {} asserções",
-            report.failures.len(),
-            report.checked
-        ));
     }
-    if let Some(p) = &a.wait {
-        let path = check(Path::new(p))?;
-        let log = std::env::temp_dir().join("handoff-wait.log");
-        let result = wait_claim(
-            &path,
-            CLAIM_TIMEOUT_SECS,
-            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
-            &now_epoch,
-        );
-        match result {
-            Ok(()) => {
-                println!("claim em tempo: {}", path.display());
-                return Ok(());
-            }
-            Err(e) => {
-                alert(&e.0, &log);
-                return Err(e);
-            }
+}
+
+fn run_consume(p: &str) -> Res<()> {
+    let mut out = |t: &str| {
+        use std::io::Write;
+        let mut so = std::io::stdout();
+        so.write_all(t.as_bytes())?;
+        so.flush()
+    };
+    let chain = chain_of(Path::new(p));
+    let result = consume(Path::new(p), &mut out);
+    if result.is_ok() {
+        if let (Some(key), Some(folder)) = (&chain, Path::new(p).parent()) {
+            policy::remember_chain(folder, crate::loops::session_id().as_deref(), key);
         }
-    } else if let Some(p) = &a.consume {
-        let mut out = |t: &str| {
-            use std::io::Write;
-            let mut so = std::io::stdout();
-            so.write_all(t.as_bytes())?;
-            so.flush()
-        };
-        let chain = chain_of(Path::new(p));
-        let result = consume(Path::new(p), &mut out);
-        if result.is_ok() {
-            if let (Some(key), Some(folder)) = (&chain, Path::new(p).parent()) {
-                policy::remember_chain(folder, crate::loops::session_id().as_deref(), key);
-            }
-            kf_core::pending_handoff::clear_file(&crate::loops::base_dir(None), p);
-        }
-        return result;
+        kf_core::pending_handoff::clear_file(&crate::loops::base_dir(None), p);
     }
-    if let Some(p) = &a.send {
-        let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
-        let id = match a.pane.clone() {
-            Some(x) => x,
-            None => pane::pane_id(&env, None)?,
-        };
-        return send(
-            &mut RealIo,
-            &continuation_prompt(p),
-            &agent,
-            &Delivery {
-                pane: &id,
-                backend: &backend,
-                timing: &Timing::default(),
-                inspect: &Inspect::ClearPrompt,
-                confirm: true,
-            },
-        );
-    }
+    result
+}
+
+fn run_send(a: &Args, p: &str, agent: &str, env: &HashMap<String, String>) -> Res<()> {
+    let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
+    let id = match a.pane.clone() {
+        Some(x) => x,
+        None => pane::pane_id(env, None)?,
+    };
+    send(
+        &mut RealIo,
+        &continuation_prompt(p),
+        agent,
+        &Delivery {
+            pane: &id,
+            backend: &backend,
+            timing: &Timing::default(),
+            inspect: &Inspect::ClearPrompt,
+            confirm: true,
+        },
+    )
+}
+
+fn run_launch(a: &Args, agent: &str, env: &HashMap<String, String>) -> Res<()> {
     let path = a.launch.clone().unwrap_or_default();
     if agent == "pi" {
         pi_check()?;
@@ -277,7 +263,7 @@ fn execute(a: Args) -> Res<()> {
         return err(policy::halt_message());
     }
     if a.dry_run {
-        for line in dry_run(&path, a.pane.as_deref(), a.backend.as_deref(), &agent, &env)? {
+        for line in dry_run(&path, a.pane.as_deref(), a.backend.as_deref(), agent, env)? {
             println!("{line}");
         }
         return Ok(());
@@ -291,9 +277,9 @@ fn execute(a: Args) -> Res<()> {
         &Caller {
             pane: a.pane.as_deref(),
             backend: a.backend.as_deref(),
-            env: &env,
+            env,
         },
-        &agent,
+        agent,
         &mut Outlets {
             copy: &mut copy,
             spawn: &mut spawn,
@@ -309,10 +295,53 @@ fn execute(a: Args) -> Res<()> {
         println!(
             "a continuar neste painel em {:.0}s: {} e a leitura de {path}",
             pane::SEND_DELAY,
-            clear_command(&agent)
+            clear_command(agent)
         );
     }
     Ok(())
+}
+
+fn execute(a: Args) -> Res<()> {
+    let env = pane::process_env();
+    let agent = a
+        .agent
+        .clone()
+        .unwrap_or_else(|| pane::pane_agent(&env).to_string());
+    if a.auto && a.launch.is_none() {
+        return err("--auto só com --launch");
+    }
+    if a.write {
+        return run_write(&a, &env);
+    }
+    if a.stats {
+        println!(
+            "{}",
+            super::stats::run(a.days.unwrap_or(super::stats::DEFAULT_DAYS))
+        );
+        return Ok(());
+    }
+    if a.precompact {
+        return run_precompact(&a);
+    }
+    if let Some(p) = &a.claim {
+        let epoch = crate::time::agora();
+        let claimed = claim(Path::new(p), &crate::time::iso_z(epoch))?;
+        println!("{}", claimed.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.verify {
+        return run_verify(p);
+    }
+    if let Some(p) = &a.wait {
+        return run_wait(p);
+    }
+    if let Some(p) = &a.consume {
+        return run_consume(p);
+    }
+    if let Some(p) = &a.send {
+        return run_send(&a, p, &agent, &env);
+    }
+    run_launch(&a, &agent, &env)
 }
 
 pub fn run(args: &[String]) -> u8 {
