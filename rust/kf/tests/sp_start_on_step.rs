@@ -29,7 +29,7 @@ fn write_sp(central: &Path, slug: &str, extra: &str) {
     let dir = central.join("proj/TODO");
     fs::create_dir_all(&dir).unwrap();
     let text = format!(
-        "---\nstatus: TODO\nslug: {slug}\nproject: proj\npriority: P2\ndate: 2026-12-31\n{extra}---\n# {slug}\n"
+        "---\nstatus: TODO\nslug: {slug}\nproject: proj\npriority: P2\ndate: 2026-12-31\nupdated: 2026-12-31T00:00:00Z\n{extra}---\n# {slug}\n"
     );
     fs::write(dir.join(format!("{slug}.md")), text).unwrap();
 }

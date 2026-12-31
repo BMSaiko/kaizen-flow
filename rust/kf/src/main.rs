@@ -555,7 +555,7 @@ mod tests {
 }
 
 fn start_on_step(args: &[String]) {
-    if args.first().map(String::as_str) != Some("passo") {
+    if args.first().is_none_or(|a| a != "passo") {
         return;
     }
     let Some(slug) = args
