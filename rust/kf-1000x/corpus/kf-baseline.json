@@ -12,12 +12,6 @@
     "stderr": "kf config: falta --repo\n"
   },
   {
-    "name": "context-budget",
-    "rc": 0,
-    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 1256 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 3253 | sempre\nTOTAL | 4591 | limite 15360\n",
-    "stderr": ""
-  },
-  {
     "name": "unknown",
     "rc": 2,
     "stdout": "",

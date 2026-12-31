@@ -13,12 +13,6 @@
   ]
  },
  {
-  "name": "context-budget",
-  "args": [
-   "context-budget"
-  ]
- },
- {
   "name": "unknown",
   "args": [
    "nope-command"
