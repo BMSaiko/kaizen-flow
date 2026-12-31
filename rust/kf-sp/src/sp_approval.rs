@@ -16,10 +16,8 @@ pub fn eight_sections(text: &str) -> bool {
     let re = kf_core::rx!(r"(?m)^## (\d)\.");
     let marks: Vec<(usize, usize, String)> = re
         .captures_iter(text)
-        .map(|c| {
-            let m = c.get(0).expect("match");
-            (m.start(), m.end(), c[1].to_string())
-        })
+        .filter_map(|c| c.get(0).map(|m| (m, c)))
+        .map(|(m, c)| (m.start(), m.end(), c[1].to_string()))
         .collect();
     let mut bodies = std::collections::HashMap::new();
     for (i, (_, end, n)) in marks.iter().enumerate() {

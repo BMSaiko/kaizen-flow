@@ -1,8 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use regex::Regex;
-
 const FOLDERS: [&str; 3] = ["TODO", "Doing", "Done"];
 const SKIP_DIRS: [&str; 2] = ["arquivo", "_sessions"];
 
@@ -29,7 +27,7 @@ fn read_lf(path: &Path) -> Option<String> {
 }
 
 fn set_field(text: &str, key: &str, value: &str) -> String {
-    let re = Regex::new(&format!(r"(?m)^{}:.*$", regex::escape(key))).unwrap();
+    let re = kf_core::rx::built(&format!(r"(?m)^{}:.*$", regex::escape(key)));
     re.replace(text, |_: &regex::Captures| format!("{key}: {value}"))
         .into_owned()
 }

@@ -316,11 +316,11 @@ pub fn run(args: &[String], forbidden: auth::Forbidden) -> (String, String, i32)
             let Some(Ok(b)) = &bytes else {
                 return erro("falta --file");
             };
-            let campos: Value = match opcao(args, "--campos").map(serde_json::from_str) {
-                Some(Ok(Value::Object(m))) => Value::Object(m),
+            let campos = match opcao(args, "--campos").map(serde_json::from_str) {
+                Some(Ok(Value::Object(m))) => m,
                 _ => return erro("--campos tem de ser um objeto JSON"),
             };
-            match rewrite_fields(b, campos.as_object().unwrap()) {
+            match rewrite_fields(b, &campos) {
                 Ok(out) => match String::from_utf8(out) {
                     Ok(s) => ok(json!(s)),
                     Err(e) => erro(&format!("utf-8: {e}")),

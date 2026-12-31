@@ -210,8 +210,9 @@ fn archive(root: &Path, slug: &str) -> Result<Option<PathBuf>, String> {
     std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     for p in [state_path, journal] {
         if p.exists() {
-            let name = p.file_name().unwrap().to_owned();
-            std::fs::rename(&p, target.join(name)).map_err(|e| e.to_string())?;
+            if let Some(name) = p.file_name() {
+                std::fs::rename(&p, target.join(name)).map_err(|e| e.to_string())?;
+            }
         }
     }
     Ok(Some(target))

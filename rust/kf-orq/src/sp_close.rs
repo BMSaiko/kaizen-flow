@@ -7,7 +7,6 @@ use kf_sp::sp_gates::{
 use kf_sp::sp_list::Sp;
 use kf_sp::sp_proofs::{preview_package, requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
-use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -31,12 +30,8 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
         .collect()
 }
 
-fn rx(p: &str) -> Regex {
-    Regex::new(p).expect("fixed regex is valid")
-}
-
 fn body(text: &str, title: &str) -> String {
-    rx(&format!(
+    kf_core::rx::built(&format!(
         r"(?ms)^## {}[^\n]*\n(.*?)(?:^## |\z)",
         regex::escape(title)
     ))

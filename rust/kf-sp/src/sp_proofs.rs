@@ -87,7 +87,7 @@ pub(crate) fn package_dir(sp: &Sp) -> PathBuf {
 }
 
 fn section_raw(text: &str, title: &str) -> String {
-    let head = Regex::new(&format!(r"(?mis)^##\s+{}[^\n]*\n", regex::escape(title))).unwrap();
+    let head = kf_core::rx::built(&format!(r"(?mis)^##\s+{}[^\n]*\n", regex::escape(title)));
     let Some(found) = head.find(text) else {
         return String::new();
     };

@@ -835,7 +835,7 @@ pub(crate) fn sp_by_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> {
                 }
                 let folder = parts[parts.len() - 2];
                 if !matches!(folder, "TODO" | "Doing" | "Done")
-                    || p.file_name().unwrap() == "MOC.md"
+                    || p.file_name().is_some_and(|n| n == "MOC.md")
                 {
                     continue;
                 }
@@ -915,12 +915,9 @@ fn limpa_doing(root: &Path, slug: &str) -> R<Vec<String>> {
                 if slug_in_date(&nome) == slug && slug_dated(&nome) {
                     let doing = p
                         .parent()
-                        .unwrap()
-                        .parent()
-                        .unwrap()
-                        .join("Doing")
-                        .join(&nome);
-                    if doing.exists() {
+                        .and_then(Path::parent)
+                        .map(|status| status.join("Doing").join(&nome));
+                    if let Some(doing) = doing.filter(|d| d.exists()) {
                         let rel = doing
                             .strip_prefix(root)
                             .unwrap_or(&doing)
@@ -1234,12 +1231,8 @@ fn report(repo: &Path, atual: Option<&Path>) -> R<Vec<ReportRow>> {
     let atual = atual.map(path_canon);
     let alvo: Vec<(PathBuf, String)> = worktrees(&root)?
         .into_iter()
-        .filter(|(p, b)| {
-            b.as_ref()
-                .map(|b| b.starts_with("agent/") && path_canon(p) != path_canon(&root))
-                .unwrap_or(false)
-        })
-        .map(|(p, b)| (p, b.unwrap()))
+        .filter_map(|(p, b)| b.map(|b| (p, b)))
+        .filter(|(p, b)| b.starts_with("agent/") && path_canon(p) != path_canon(&root))
         .collect();
     let root_ref = &root;
     let atual_ref = atual.as_deref();
@@ -1364,7 +1357,9 @@ fn needs(paths: &[String]) -> Vec<String> {
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| f.clone());
         while !d.exists() && d.parent().is_some() {
-            d = d.parent().unwrap().to_path_buf();
+            if !d.pop() {
+                break;
+            }
         }
         let top = match toplevel(&d) {
             Ok(t) => t,

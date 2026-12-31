@@ -321,7 +321,10 @@ pub fn find(root: &Path, slug: &str) -> Result<String, StateError> {
         candidates.push((
             !finished,
             created,
-            dir.file_name().unwrap().to_string_lossy().into_owned(),
+            dir.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
         ));
     }
     candidates.into_iter().max().map(|c| c.2).ok_or_else(|| {

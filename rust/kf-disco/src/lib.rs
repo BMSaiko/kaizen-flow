@@ -130,7 +130,7 @@ pub fn bloqueio<T>(path: &Path, espera_s: f64, f: impl FnOnce() -> T) -> Result<
 /// `json.dumps(estado, ensure_ascii=False, indent=1)` byte a byte.
 pub fn serializar(estado: &Value) -> String {
     // serde_json só indenta com 2 espaços por nível; as quebras dentro de strings vão escapadas, logo só há indentação real a meio
-    let pretty = serde_json::to_string_pretty(estado).expect("Value serializa");
+    let pretty = format!("{estado:#}");
     pretty
         .split('\n')
         .map(|l| {
@@ -298,7 +298,9 @@ pub fn caminho_lock_sp(raiz: &Path, slug: &str) -> PathBuf {
 
 pub fn write_lock_sp(raiz: &Path, slug: &str, dados: &Value) -> Result<(), String> {
     let p = caminho_lock_sp(raiz, slug);
-    std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     guardar(&p, dados)
 }
 
@@ -464,7 +466,9 @@ pub fn tomar(
     pid: Option<i64>,
 ) -> Result<LockSp, LockErro> {
     let p = caminho_lock_sp(raiz, slug);
-    std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let painel = painel_defeito(painel);
     bloqueio(&p, 15.0, || {
         let d = dono(raiz, slug, None);

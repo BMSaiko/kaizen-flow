@@ -8,7 +8,6 @@ use jiff::Zoned;
 use regex::Regex;
 #[cfg(test)]
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 pub const LABELS: [&str; 4] = ["O quê", "Porquê", "Estado guardado", "Próximo"];
 pub const EC_QUOTA: &str = "EC-016";
@@ -20,18 +19,12 @@ const TAIL: usize = 40;
 #[cfg(test)]
 const DETAIL_MAX: usize = 160;
 
-fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
-    cell.get_or_init(|| Regex::new(pattern).unwrap())
-}
-
 fn ec_exact() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(&C, r"^EC-\d{3}\n?\z")
+    kf_core::rx!(r"^EC-\d{3}\n?\z")
 }
 
 fn ec_any() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(&C, r"\bEC-\d{3}\b")
+    kf_core::rx!(r"\bEC-\d{3}\b")
 }
 
 pub(crate) fn one_line(text: &str) -> String {
@@ -92,8 +85,7 @@ pub fn read(text: &str) -> Option<Erro> {
     if lines.len() != 4 {
         return None;
     }
-    static C: OnceLock<Regex> = OnceLock::new();
-    let head = re(&C, r"^(EC-\d{3}) O quê: (.*)$").captures(lines[0])?;
+    let head = kf_core::rx!(r"^(EC-\d{3}) O quê: (.*)$").captures(lines[0])?;
     let mut parts = vec![head[2].to_string()];
     for (line, label) in lines[1..].iter().zip(&LABELS[1..]) {
         let prefix = format!("  {label}: ");
@@ -146,72 +138,60 @@ pub(crate) fn catalog_ecs(path: Option<&Path>) -> std::collections::BTreeSet<Str
 
 #[cfg(test)]
 fn quota_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(
-        &C,
-        concat!(
+    static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        kf_core::rx::built(concat!(
             r"(?i)usage limit|\b(?:5-hour|weekly|session|daily|opus|sonnet)\s+limit reached",
             r"|limit reached[^\n]{0,40}\b(?:resets?|try again)|limit reached\|\d{9,11}|rate[ _-]?limit|too many requests|overloaded|insufficient_quota|quota exceeded",
             r"|exceeded your current quota|hit your (?:usage )?limit|\b(?:error|status|http|code)\b[^\n]{0,30}\b(?:429|529)\b"
-        ),
-    )
+        ))
+    })
 }
 
 #[cfg(test)]
 fn session_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(
-        &C,
-        concat!(
+    static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        kf_core::rx::built(concat!(
             r"(?i)oauth token has expired|invalid api key|not logged in|please run /login|authentication_error",
             r"|token could not be refreshed|session (?:has )?expired|(?:sign|log) in again"
-        ),
-    )
+        ))
+    })
 }
 
 #[cfg(test)]
 fn network_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(
-        &C,
-        concat!(
+    static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        kf_core::rx::built(concat!(
             r"(?i)ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|getaddrinfo|could not resolve host|network (?:error|is unreachable)",
             r"|connection (?:error|reset|refused|timed out)|request timed out|operation timed out|stream disconnected|fetch failed"
-        ),
-    )
+        ))
+    })
 }
 
 #[cfg(test)]
 fn epoch_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(&C, r"(?i)limit reached\|(\d{9,11})")
+    kf_core::rx!(r"(?i)limit reached\|(\d{9,11})")
 }
 
 #[cfg(test)]
 fn clock_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(
-        &C,
-        r"(?i)(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\b",
+    kf_core::rx!(
+        r"(?i)(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\b"
     )
 }
 
 #[cfg(test)]
 fn duration_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(
-        &C,
-        r"(?i)try again in\s+((?:\d+\s*(?:days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*(?:and\s+)?)+)",
+    kf_core::rx!(
+        r"(?i)try again in\s+((?:\d+\s*(?:days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*(?:and\s+)?)+)"
     )
 }
 
 #[cfg(test)]
 fn unit_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    re(
-        &C,
-        r"(?i)(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b",
-    )
+    kf_core::rx!(r"(?i)(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b")
 }
 
 #[cfg(test)]

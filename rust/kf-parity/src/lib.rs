@@ -92,11 +92,10 @@ fn snapshot(root: &Path) -> HashMap<String, String> {
             continue;
         }
         let path = entry.path();
-        let rel = path
-            .strip_prefix(root)
-            .unwrap()
-            .to_string_lossy()
-            .to_string();
+        let Ok(rel) = path.strip_prefix(root) else {
+            continue;
+        };
+        let rel = rel.to_string_lossy().to_string();
         let hash = match fs::read(path) {
             Ok(bytes) => Sha256::digest(&bytes)
                 .iter()
@@ -156,12 +155,16 @@ fn preparar(case: &Caso) -> Result<Preparado, String> {
 
     for (rel, text) in &case.files {
         let f = root.join(rel);
-        fs::create_dir_all(f.parent().unwrap()).map_err(|e| format!("mkdir: {e}"))?;
+        if let Some(dir) = f.parent() {
+            fs::create_dir_all(dir).map_err(|e| format!("mkdir: {e}"))?;
+        }
         fs::write(&f, text).map_err(|e| format!("write {rel}: {e}"))?;
     }
     for (rel, hexa) in &case.files_bytes {
         let f = root.join(rel);
-        fs::create_dir_all(f.parent().unwrap()).map_err(|e| format!("mkdir: {e}"))?;
+        if let Some(dir) = f.parent() {
+            fs::create_dir_all(dir).map_err(|e| format!("mkdir: {e}"))?;
+        }
         let bytes = hex::decode(hexa.replace(' ', "")).map_err(|e| format!("hex {rel}: {e}"))?;
         fs::write(&f, bytes).map_err(|e| format!("write {rel}: {e}"))?;
     }
@@ -259,12 +262,10 @@ pub fn correr_conteudo(cmd: &[String], case: &Caso) -> Result<Conteudo, String> 
         if !entry.file_type().is_file() {
             continue;
         }
-        let rel = entry
-            .path()
-            .strip_prefix(&prep.root)
-            .unwrap()
-            .to_string_lossy()
-            .to_string();
+        let Ok(rel) = entry.path().strip_prefix(&prep.root) else {
+            continue;
+        };
+        let rel = rel.to_string_lossy().to_string();
         match fs::read(entry.path()) {
             Ok(bytes) => {
                 ficheiros.insert(rel, bytes);

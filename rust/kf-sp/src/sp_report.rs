@@ -3,7 +3,6 @@ use crate::gates::parse_gates;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip, universal_newlines};
 use crate::sp_list::Sp;
-use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,10 +12,6 @@ const DEFAULT_TIMEOUT: u64 = 300;
 const FRAGMENT_MIN: usize = 6;
 pub const USAGE: &str =
     "usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp\n";
-
-fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("fixed regex is valid")
-}
 
 #[derive(Clone)]
 pub struct GateSpec {
@@ -32,7 +27,7 @@ pub struct GateResult {
 }
 
 pub fn section(text: &str, prefix: &str) -> String {
-    let head = rx(&format!(r"^##\s+{}", regex::escape(prefix)));
+    let head = kf_core::rx::built(&format!(r"^##\s+{}", regex::escape(prefix)));
     let boundary = kf_core::rx!(r"^##\s");
     let mut body = String::new();
     let mut inside = false;

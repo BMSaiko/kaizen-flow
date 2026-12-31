@@ -44,7 +44,7 @@ fn parse_junit(xml: &str) -> HashMap<CaseKey, bool> {
         let clean = if &m[2] == "/" {
             true
         } else {
-            let end = m.get(0).unwrap().end();
+            let end = m.get(0).map_or(xml.len(), |all| all.end());
             let rest = &xml[end..];
             let close = rest.find("</testcase>").unwrap_or(rest.len());
             !rest[..close].contains('<')

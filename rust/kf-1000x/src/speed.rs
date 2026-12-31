@@ -95,7 +95,7 @@ pub fn compare(base: &[Sample], current: &[Sample], tolerance: f64) -> (String, 
     }
     if let Some(slow) = current
         .iter()
-        .max_by(|a, b| a.median_ms.partial_cmp(&b.median_ms).unwrap())
+        .max_by(|a, b| a.median_ms.total_cmp(&b.median_ms))
     {
         out.push_str(&format!(
             "bottleneck: {} ({:.2} ms)\n",

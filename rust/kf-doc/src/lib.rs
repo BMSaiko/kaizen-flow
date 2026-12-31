@@ -82,7 +82,10 @@ pub fn collect(
         let idx = ORDER.iter().position(|f| *f == p[n - 2]).unwrap_or(0);
         rows.push((
             idx,
-            path.file_stem().unwrap().to_string_lossy().into_owned(),
+            path.file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
             p[n - 2].clone(),
             path,
         ));

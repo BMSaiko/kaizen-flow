@@ -14,6 +14,14 @@ macro_rules! rx {
     }};
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "callers pass literals joined with regex::escape output, which always compiles"
+)]
+pub fn built(pattern: &str) -> regex::Regex {
+    regex::Regex::new(pattern).expect("pattern built from literals and escaped text")
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

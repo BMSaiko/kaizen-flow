@@ -281,7 +281,9 @@ pub fn read_manifest(path: &Path) -> ARes<Vec<(String, String)>> {
                 path.display()
             ));
         }
-        let (sp, semente) = l.split_once('|').unwrap();
+        let Some((sp, semente)) = l.split_once('|') else {
+            continue;
+        };
         pares.push((sp.trim().to_string(), semente.trim().to_string()));
     }
     Ok(pares)

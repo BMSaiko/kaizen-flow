@@ -99,11 +99,10 @@ pub(crate) fn plano_em(core: &Path, pastas: &[(&str, &str)], extras: bool) -> Ve
         ficheiros(&base, &mut fs_);
         fs_.sort();
         for f in fs_.into_iter().filter(|f| !ignorado(f)) {
-            let rel = f
-                .strip_prefix(&base)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
+            let Ok(rel) = f.strip_prefix(&base) else {
+                continue;
+            };
+            let rel = rel.to_string_lossy().replace('\\', "/");
             itens.push(Item {
                 rel: format!("{destino}/{rel}"),
                 origem: f,
@@ -329,16 +328,15 @@ fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
         list_links(&base, &mut todos);
         todos.sort();
         for f in todos {
-            let rel = f
-                .strip_prefix(vault)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
+            let Ok(rel) = f.strip_prefix(vault) else {
+                continue;
+            };
+            let rel = rel.to_string_lossy().replace('\\', "/");
             let alvo = fs::read_link(&f).map(|t| {
                 if t.is_absolute() {
                     t
                 } else {
-                    f.parent().unwrap().join(t)
+                    f.parent().map_or_else(|| t.clone(), |dir| dir.join(&t))
                 }
             });
             if alvo.is_ok_and(|a| resolved(&a).starts_with(&core))
@@ -437,7 +435,15 @@ pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result
         r.alterados.push(o);
     }
     if novos != antes {
-        let mut t = serde_json::to_string_pretty(&novos).unwrap();
+        let mut t = format!(
+            "{:#}",
+            serde_json::Value::Object(
+                novos
+                    .iter()
+                    .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
+                    .collect()
+            )
+        );
         t.push('\n');
         if let Some(p) = a.estado.parent() {
             fs::create_dir_all(p)?;

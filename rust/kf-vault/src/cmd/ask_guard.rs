@@ -178,7 +178,9 @@ fn sem_markup(line: &str) -> String {
         c.is_whitespace() || matches!(c, '*' | '_' | '#' | '-' | '•')
     });
     while s.ends_with(|c: char| c == '*' || c == '_' || c.is_whitespace()) {
-        s = &s[..s.len() - s.chars().last().unwrap().len_utf8()];
+        let mut rest = s.chars();
+        rest.next_back();
+        s = rest.as_str();
     }
     s.to_string()
 }
@@ -757,10 +759,14 @@ fn sinal(sinais: &mut Json, block: &Json) {
         _ => return,
     };
     fn campo<'a>(campos: &'a mut Vec<(String, Json)>, k: &str) -> &'a mut Json {
-        if !campos.iter().any(|(ch, _)| ch == k) {
-            campos.push((k.to_string(), Json::Arr(Vec::new())));
-        }
-        &mut campos.iter_mut().find(|(ch, _)| ch == k).unwrap().1
+        let at = match campos.iter().position(|(ch, _)| ch == k) {
+            Some(at) => at,
+            None => {
+                campos.push((k.to_string(), Json::Arr(Vec::new())));
+                campos.len() - 1
+            }
+        };
+        &mut campos[at].1
     }
     if let Json::Arr(tools) = campo(campos, "tools") {
         tools.insert(0, Json::Str(name.to_string()));

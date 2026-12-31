@@ -357,11 +357,15 @@ pub struct Options {
 }
 
 fn event(state: &str, failing_job: Option<&str>, action: &str, log: Option<&str>) -> String {
+    event_value(state, failing_job, action, log).to_string()
+}
+
+fn event_value(state: &str, failing_job: Option<&str>, action: &str, log: Option<&str>) -> Value {
     let mut v = json!({"state": state, "failing_job": failing_job, "action": action});
     if let Some(l) = log {
         v["log"] = json!(l);
     }
-    v.to_string()
+    v
 }
 
 fn event_ex(
@@ -371,7 +375,7 @@ fn event_ex(
     class: Option<(Class, &str)>,
     reason: Option<&str>,
 ) -> String {
-    let mut v: Value = serde_json::from_str(&event(state, failing_job, action, None)).unwrap();
+    let mut v = event_value(state, failing_job, action, None);
     if let Some((c, evidence)) = class {
         v["class"] = json!(c.label());
         v["evidence"] = json!(evidence);
@@ -557,15 +561,13 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
                 };
             }
             "pendente" => {
-                if medians.is_none() {
-                    medians = Some(
-                        gh.history()
-                            .map(|h| workflow_medians(&h))
-                            .unwrap_or_default(),
-                    );
-                }
+                let known = medians.get_or_insert_with(|| {
+                    gh.history()
+                        .map(|h| workflow_medians(&h))
+                        .unwrap_or_default()
+                });
                 let now = (env.now)();
-                let stuck = stuck_checks(&view, medians.as_ref().unwrap(), now, o.threshold_secs);
+                let stuck = stuck_checks(&view, known, now, o.threshold_secs);
                 if let Some(s) = stuck.first() {
                     if restarted.contains(&s.run) {
                         emit(env, event("infra-stuck", Some(&s.job), "none", None));

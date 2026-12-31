@@ -6,7 +6,6 @@ use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip};
 use crate::sp_list::Sp;
 use crate::sp_report::{git_line, sp_root_of};
-use regex::Regex;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -104,7 +103,7 @@ pub fn stale_progress(lines: &[String], git_files: &[String]) -> Option<String> 
 }
 
 pub fn section(text: &str, prefix: &str) -> String {
-    let head = Regex::new(&format!(r"(?m)^##\s+{}[^\n]*\n", regex::escape(prefix))).unwrap();
+    let head = kf_core::rx::built(&format!(r"(?m)^##\s+{}[^\n]*\n", regex::escape(prefix)));
     let Some(found) = head.find(text) else {
         return String::new();
     };
@@ -392,11 +391,13 @@ pub fn list(root: Option<&Path>, as_json: bool, all: bool) -> String {
     if !all {
         queues.retain(|f| {
             f.get("erro").is_some()
-                || f["sps"].as_array().is_none_or(|a| a.is_empty())
-                || f["sps"].as_array().unwrap().iter().any(|sp| {
-                    !sp.get("estado")
-                        .and_then(|v| v.as_str())
-                        .is_some_and(crate::state_base::is_final)
+                || f["sps"].as_array().is_none_or(|a| {
+                    a.is_empty()
+                        || a.iter().any(|sp| {
+                            !sp.get("estado")
+                                .and_then(|v| v.as_str())
+                                .is_some_and(crate::state_base::is_final)
+                        })
                 })
         });
     }

@@ -159,7 +159,9 @@ pub(crate) fn write_checkpoint(
     extra: Option<&Map<String, Value>>,
 ) -> Result<PathBuf, String> {
     let state_path = paths(root, slug).0;
-    std::fs::create_dir_all(state_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(dir) = state_path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let mut data = Map::new();
     data.insert("slug".into(), json!(slug));
     data.insert("fase".into(), json!(phase));
@@ -238,7 +240,9 @@ fn append(
     motivo: Option<&str>,
 ) -> Result<(), String> {
     let journal = paths(root, slug).1;
-    std::fs::create_dir_all(journal.parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(dir) = journal.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     repair_tail(&journal)?;
     let mut line = json!({
         "ts": now_iso(),

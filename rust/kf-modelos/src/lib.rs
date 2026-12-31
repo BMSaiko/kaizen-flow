@@ -30,7 +30,8 @@ fn lista(v: Option<&Value>) -> Vec<&str> {
 }
 
 fn papeis(data: &Value) -> &Map<String, Value> {
-    data["papeis"].as_object().expect("load garante papeis")
+    static EMPTY: std::sync::LazyLock<Map<String, Value>> = std::sync::LazyLock::new(Map::new);
+    data["papeis"].as_object().unwrap_or(&EMPTY)
 }
 
 pub fn load(path: &Path) -> Res<Value> {
@@ -58,7 +59,7 @@ pub fn papel<'a>(data: &'a Value, nome: &str) -> Res<&'a Value> {
 /// Modelo principal seguido do `fallback`, sem repetidos.
 pub fn cadeia(data: &Value, nome: &str) -> Res<Vec<String>> {
     let p = papel(data, nome)?;
-    let mut out = vec![p["model"].as_str().unwrap().to_string()];
+    let mut out = vec![str_de(p.get("model")).unwrap_or_default().to_string()];
     for m in lista(p.get("fallback")) {
         if !out.iter().any(|x| x == m) {
             out.push(m.to_string());
@@ -165,7 +166,7 @@ pub fn cli_args(data: &Value, nome: &str) -> Res<Vec<String>> {
     let p = papel(data, nome)?;
     let mut out = vec![
         "--model".to_string(),
-        p["model"].as_str().unwrap().to_string(),
+        str_de(p.get("model")).unwrap_or_default().to_string(),
     ];
     if let Some(e) = str_de(p.get("effort")) {
         out.extend(["--effort".to_string(), e.to_string()]);
@@ -575,7 +576,9 @@ pub fn set(
         }
     }
     let (model, aviso) = resolve(&data, modelo);
-    let p = data["papeis"][nome].as_object_mut().unwrap();
+    let p = data["papeis"][nome]
+        .as_object_mut()
+        .ok_or_else(|| format!("papel desconhecido: {nome}"))?;
     p.insert("model".into(), json!(model));
     if let Some(e) = effort {
         p.insert("effort".into(), json!(e));

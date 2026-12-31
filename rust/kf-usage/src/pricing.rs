@@ -47,17 +47,18 @@ fn parse_models(text: &str, shown: &str) -> Result<Vec<(String, ModelPrice)>, St
         .ok_or_else(|| format!("prices file {shown}: expected an object with a 'models' object"))?;
     let mut out = Vec::new();
     for (k, p) in models {
-        if !valid_price(p) {
+        let obj = p.as_object().filter(|_| valid_price(p));
+        let price = |key: &str| obj.and_then(|o| numeric(o.get(key)));
+        let (Some(obj), Some(input), Some(output)) = (obj, price("in"), price("out")) else {
             return Err(format!(
                 "prices file {shown}: model '{k}' needs numeric 'in' and 'out' (USD per million tokens)"
             ));
-        }
-        let obj = p.as_object().unwrap();
+        };
         out.push((
             k.clone(),
             ModelPrice {
-                input: numeric(obj.get("in")).unwrap(),
-                output: numeric(obj.get("out")).unwrap(),
+                input,
+                output,
                 cache_read: numeric(obj.get("cache_read")),
                 cache_write: numeric(obj.get("cache_write")),
             },

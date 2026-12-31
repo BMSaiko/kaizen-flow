@@ -7,6 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
 
+#[allow(
+    clippy::unwrap_used,
+    reason = "fancy_regex has no literal check; every caller passes a literal and the tests compile them all"
+)]
 fn fx(p: &str) -> Fancy {
     Fancy::new(p).unwrap()
 }
@@ -943,15 +947,12 @@ pub(crate) fn auditar(
         let Some(texto) = ler(repo, f) else { continue };
         conf.extend(file_checks(f, &p, &texto));
         if p.ends_with(".md") {
-            if existentes.is_none() {
-                existentes = Some(stems(repo)?);
-            }
-            conf.extend(checks_links(
-                f,
-                &texto,
-                linhas.as_ref(),
-                existentes.as_ref().unwrap(),
-            ));
+            let conhecidos = match existentes.take() {
+                Some(conhecidos) => conhecidos,
+                None => stems(repo)?,
+            };
+            conf.extend(checks_links(f, &texto, linhas.as_ref(), &conhecidos));
+            existentes = Some(conhecidos);
         }
         if e_teste(&p) {
             continue;
@@ -1434,15 +1435,12 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
     let Some(achados_path) = a.one("achados").cloned() else {
         return usage_error("the following arguments are required: --achados");
     };
-    let maximo: i64 = match a.one("max").map(|m| m.parse()) {
+    let maximo: i64 = match a.one("max") {
         None => 3,
-        Some(Ok(n)) => n,
-        Some(Err(_)) => {
-            return usage_error(&format!(
-                "argument --max: invalid int value: '{}'",
-                a.one("max").unwrap()
-            ))
-        }
+        Some(raw) => match raw.parse() {
+            Ok(n) => n,
+            Err(_) => return usage_error(&format!("argument --max: invalid int value: '{raw}'")),
+        },
     };
     let criar = a.flags.contains("criar-sps");
     let project = a.one("project").cloned();

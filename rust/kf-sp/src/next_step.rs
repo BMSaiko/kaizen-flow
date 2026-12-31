@@ -510,22 +510,24 @@ fn ship(f: &Facts) -> Step {
             "aguarda-review" => f
                 .step("fechar", close, "PR verde à espera de review")
                 .blocked(detail.clone()),
-            _ if proofs(f, r).is_some() => proofs(f, r).unwrap(),
-            _ if !r.method => f
-                .step("fechar", watch, "PR verde, num repo sem método worktree-pr")
-                .blocked("pedir o merge ao humano"),
-            _ if !r.auto_merge => f
-                .step(
-                    "fechar",
-                    close,
-                    "PR verde; depois do merge, registar o ship",
-                )
-                .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano"),
-            _ => allowed(
-                f.step("fechar", close, "PR verde: merge"),
-                f.merge_allowed,
-                "merge",
-            ),
+            _ => match proofs(f, r) {
+                Some(step) => step,
+                None if !r.method => f
+                    .step("fechar", watch, "PR verde, num repo sem método worktree-pr")
+                    .blocked("pedir o merge ao humano"),
+                _ if !r.auto_merge => f
+                    .step(
+                        "fechar",
+                        close,
+                        "PR verde; depois do merge, registar o ship",
+                    )
+                    .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano"),
+                _ => allowed(
+                    f.step("fechar", close, "PR verde: merge"),
+                    f.merge_allowed,
+                    "merge",
+                ),
+            },
         },
     }
 }

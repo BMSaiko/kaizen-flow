@@ -1,28 +1,7 @@
 use regex::Regex;
 use std::process::Command;
-use std::sync::OnceLock;
 
 pub const ALLOW_FILE: &str = ".kf-secret-allow";
-
-const RULES: [(&str, &str); 11] = [
-    ("openai-key", r"\bsk-[A-Za-z0-9_-]{16,}"),
-    ("github-token", r"\bgh[pousr]_[A-Za-z0-9]{16,}"),
-    ("github-pat", r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
-    ("aws-access-key", r"\bAKIA[0-9A-Z]{16}\b"),
-    ("slack-token", r"\bxox[abprs]-[A-Za-z0-9-]{8,}"),
-    (
-        "jwt",
-        r"\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+",
-    ),
-    ("bearer", r"(?i)\bbearer\s+[A-Za-z0-9._-]{20,}"),
-    ("pem-private-key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    (
-        "secret-assignment",
-        r#"(?i)\b[A-Za-z0-9_]*(?:token|secret|passw\w*|api[_-]?key)[A-Za-z0-9_]*\s*[=:]\s*["']?[A-Za-z0-9/+_.-]{12,}(?:[^(A-Za-z0-9/+_.-]|$)"#,
-    ),
-    ("anthropic-key", r"\bsk-ant-[A-Za-z0-9_-]{16,}"),
-    ("google-api-key", r"\bAIza[0-9A-Za-z_-]{35}"),
-];
 
 const SENSITIVE_NAMES: [&str; 6] = [".env", ".pem", ".p12", ".pfx", "id_rsa", ".key"];
 
@@ -71,14 +50,31 @@ impl Allowlist {
     }
 }
 
-fn compiled() -> &'static Vec<(&'static str, Regex)> {
-    static C: OnceLock<Vec<(&'static str, Regex)>> = OnceLock::new();
-    C.get_or_init(|| {
-        RULES
-            .iter()
-            .map(|(name, pat)| (*name, Regex::new(pat).unwrap()))
-            .collect()
-    })
+fn compiled() -> [(&'static str, &'static Regex); 11] {
+    [
+        ("openai-key", crate::rx!(r"\bsk-[A-Za-z0-9_-]{16,}")),
+        ("github-token", crate::rx!(r"\bgh[pousr]_[A-Za-z0-9]{16,}")),
+        ("github-pat", crate::rx!(r"\bgithub_pat_[A-Za-z0-9_]{20,}")),
+        ("aws-access-key", crate::rx!(r"\bAKIA[0-9A-Z]{16}\b")),
+        ("slack-token", crate::rx!(r"\bxox[abprs]-[A-Za-z0-9-]{8,}")),
+        (
+            "jwt",
+            crate::rx!(r"\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+"),
+        ),
+        ("bearer", crate::rx!(r"(?i)\bbearer\s+[A-Za-z0-9._-]{20,}")),
+        (
+            "pem-private-key",
+            crate::rx!(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        ),
+        (
+            "secret-assignment",
+            crate::rx!(
+                r#"(?i)\b[A-Za-z0-9_]*(?:token|secret|passw\w*|api[_-]?key)[A-Za-z0-9_]*\s*[=:]\s*["']?[A-Za-z0-9/+_.-]{12,}(?:[^(A-Za-z0-9/+_.-]|$)"#
+            ),
+        ),
+        ("anthropic-key", crate::rx!(r"\bsk-ant-[A-Za-z0-9_-]{16,}")),
+        ("google-api-key", crate::rx!(r"\bAIza[0-9A-Za-z_-]{35}")),
+    ]
 }
 
 pub fn scan_line(line: &str) -> Option<&'static str> {
@@ -91,7 +87,7 @@ pub fn scan_line(line: &str) -> Option<&'static str> {
 pub fn redact(text: &str, replacement: &str) -> String {
     let mut out = text.to_string();
     for (name, rx) in compiled() {
-        if *name == "secret-assignment" {
+        if name == "secret-assignment" {
             continue;
         }
         out = rx.replace_all(&out, replacement).into_owned();

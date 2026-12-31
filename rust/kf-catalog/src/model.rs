@@ -100,7 +100,7 @@ fn name_exists(file: &Path, name: &str, class: Option<&str>) -> bool {
 
 fn id_problems(prefix: &str, n: usize, id: &Value, seen: &HashSet<String>) -> Vec<String> {
     let expected = format!("{prefix}-{n:03}");
-    let shape = Regex::new(&format!(r"^{prefix}-\d{{3}}$")).unwrap();
+    let shape = kf_core::rx::built(&format!(r"^{}-\d{{3}}$", regex::escape(prefix)));
     let text = disp(id);
     if !(id.is_string() && shape.is_match(&text)) {
         return vec![format!("{text}: ID mal formado (esperado {prefix}-NNN)")];

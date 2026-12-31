@@ -56,7 +56,7 @@ pub fn stats(dir: &Path) -> String {
     if v.is_empty() {
         return "sem handoffs confirmados".into();
     }
-    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    v.sort_by(|a, b| a.total_cmp(b));
     let mean = v.iter().sum::<f64>() / v.len() as f64;
     let median = v[v.len() / 2];
     format!(

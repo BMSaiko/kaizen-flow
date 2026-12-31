@@ -13,26 +13,29 @@ pub struct Gate {
 }
 
 struct Proibicoes {
-    force_git: Regex,
-    outras: Vec<(Regex, &'static str)>,
+    force_git: &'static Regex,
+    outras: Vec<(&'static Regex, &'static str)>,
 }
 
 fn proibicoes() -> &'static Proibicoes {
     static P: OnceLock<Proibicoes> = OnceLock::new();
-    P.get_or_init(|| {
-        let r = |s: &str| Regex::new(s).expect("regex fixa válida");
-        Proibicoes {
-            force_git: r(r"\bgit\s+push\b.*\s-f\b"),
-            outras: vec![
-                (r(r"\bgit\s+reset\s+--hard\b"), "git reset --hard"),
-                (r(r"\bgit\s+clean\b.*\s-\w*f"), "git clean -f"),
-                (r(r"\bgit\s+add\s+(-A\b|--all\b|\.(\s|$))"), "git add -A/."),
-                (
-                    r(r"\.env(\.|\b)|\.(key|pem|p12|pfx)\b|\bid_rsa|\bsecrets?\.|\.secrets"),
-                    "leitura de segredos",
-                ),
-            ],
-        }
+    P.get_or_init(|| Proibicoes {
+        force_git: kf_core::rx!(r"\bgit\s+push\b.*\s-f\b"),
+        outras: vec![
+            (
+                kf_core::rx!(r"\bgit\s+reset\s+--hard\b"),
+                "git reset --hard",
+            ),
+            (kf_core::rx!(r"\bgit\s+clean\b.*\s-\w*f"), "git clean -f"),
+            (
+                kf_core::rx!(r"\bgit\s+add\s+(-A\b|--all\b|\.(\s|$))"),
+                "git add -A/.",
+            ),
+            (
+                kf_core::rx!(r"\.env(\.|\b)|\.(key|pem|p12|pfx)\b|\bid_rsa|\bsecrets?\.|\.secrets"),
+                "leitura de segredos",
+            ),
+        ],
     })
 }
 

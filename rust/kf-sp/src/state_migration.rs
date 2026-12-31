@@ -124,8 +124,8 @@ fn read_old(path: &Path) -> Result<Option<Old>, StateError> {
         }
         _ => 1,
     };
-    let failed = lists.pop().unwrap();
-    let done = lists.pop().unwrap();
+    let failed = lists.pop().unwrap_or_default();
+    let done = lists.pop().unwrap_or_default();
     Ok(Some(Old {
         data: old,
         sessions,

@@ -121,7 +121,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     match args.first().map(String::as_str) {
         Some("record") => {
             let out = flag(args, "--out").unwrap_or_else(|| DEFAULT_BASELINE.to_string());
-            let text = serde_json::to_string_pretty(&records).unwrap();
+            let text = match serde_json::to_string_pretty(&records) {
+                Ok(text) => text,
+                Err(e) => return (String::new(), format!("corpus: {e}\n"), 1),
+            };
             match fs::write(&out, text) {
                 Ok(()) => (
                     format!("recorded {} cases\n", records.len()),

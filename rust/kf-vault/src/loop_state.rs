@@ -135,7 +135,7 @@ pub(crate) fn set_state(
     fields: &[(&str, Json)],
 ) -> Result<Json, String> {
     let path = state_path(skill, base)?;
-    let dir = path.parent().unwrap().to_path_buf();
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut data = vec![
         ("skill".to_string(), Json::Str(skill.to_string())),

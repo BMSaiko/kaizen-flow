@@ -1,7 +1,6 @@
 //! `kf plan-validate <plano.md> [--gates]`: porte de `core/scripts/plan-validate.py` (valida um `_PLAN_*.md` do DP).
 
 use crate::pytext::{strip, universal_newlines};
-use regex::Regex;
 
 const FM_KEYS: [&str; 5] = [
     "status",
@@ -15,10 +14,6 @@ const PLACEHOLDER: [&str; 8] = ["", "tbd", "todo", "n/a", "na", "-", "?", "..."]
 
 const USO: &str = "Valida um `_PLAN_*.md` do DP: frontmatter, 2-7 fases, cada fase com Done when, Gate e Risco.\n\nUso:\n  kf plan-validate <plano.md>          # rc 0 = válido, 1 = erros (um por linha)\n  kf plan-validate <plano.md> --gates  # imprime os gates como bloco `gates:` do SP\nrc: 0 válido, 1 há erros, 2 número de argumentos errado\n\n";
 
-fn re(p: &str) -> Regex {
-    Regex::new(p).expect("regex válida")
-}
-
 /// Fases `### N. título` dentro de `## Phases`: `(número, corpo)`.
 fn fases(texto: &str) -> Vec<(i64, String)> {
     let Some(cab) = kf_core::rx!(r"(?m)^## Phases\s*$").find(texto) else {
@@ -30,10 +25,8 @@ fn fases(texto: &str) -> Vec<(i64, String)> {
     let corpo = &texto[cab.end()..fim];
     let cabs: Vec<(i64, usize, usize)> = kf_core::rx!(r"(?m)^### (\d+)\.[^\n]*\n")
         .captures_iter(corpo)
-        .map(|c| {
-            let m = c.get(0).expect("match");
-            (c[1].parse().unwrap_or(0), m.start(), m.end())
-        })
+        .filter_map(|c| c.get(0).map(|m| (m, c)))
+        .map(|(m, c)| (c[1].parse().unwrap_or(0), m.start(), m.end()))
         .collect();
     cabs.iter()
         .enumerate()
@@ -45,7 +38,7 @@ fn fases(texto: &str) -> Vec<(i64, String)> {
 }
 
 fn campo(corpo: &str, nome: &str) -> Option<String> {
-    re(&format!(
+    kf_core::rx::built(&format!(
         r"(?m)^- \*\*{}:\*\*[ \t]*(.*)$",
         regex::escape(nome)
     ))
@@ -63,7 +56,7 @@ fn errors_frontmatter(texto: &str) -> Vec<String> {
     };
     FM_KEYS
         .iter()
-        .filter(|k| !re(&format!(r"(?m)^{k}:\s*\S")).is_match(&fm[1]))
+        .filter(|k| !kf_core::rx::built(&format!(r"(?m)^{k}:\s*\S")).is_match(&fm[1]))
         .map(|k| format!("frontmatter sem {k}"))
         .collect()
 }
@@ -96,7 +89,7 @@ pub fn validate(texto: &str) -> Vec<String> {
         erros.extend(errors_phase(*n, corpo));
     }
     for sec in ["Risks", "Out of Scope"] {
-        if !re(&format!(r"(?m)^## {sec}\s*$")).is_match(texto) {
+        if !kf_core::rx::built(&format!(r"(?m)^## {sec}\s*$")).is_match(texto) {
             erros.push(format!("falta a secção {sec}"));
         }
     }
