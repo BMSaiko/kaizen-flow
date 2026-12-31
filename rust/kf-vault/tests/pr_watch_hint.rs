@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_vault::cmd::pr_watch_hint::hint;
 use serde_json::json;
 use std::path::{Path, PathBuf};

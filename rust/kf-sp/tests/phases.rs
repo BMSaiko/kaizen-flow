@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::phases::{missing, order_error, run, CANONICAL, REQUIRED};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::Path;

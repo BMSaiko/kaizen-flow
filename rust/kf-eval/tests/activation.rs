@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_eval::activation::{activated_skill, evaluate, load_cases, prepare_trial, render, Runner};
 use std::fs;
 use std::path::Path;

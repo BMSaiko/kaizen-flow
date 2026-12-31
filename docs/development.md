@@ -20,6 +20,7 @@ The shared rules live in `rust/Cargo.toml`, under `[workspace.lints]`.
 |---|---|
 | `unreachable_pub` | a `pub` item that no other crate can reach |
 | `allow_attributes_without_reason` | `#[allow]` or `#[expect]` without `reason = "..."` |
+| `unwrap_used`, `expect_used` | `unwrap` or `expect` outside test code |
 
 A new crate needs this in its `Cargo.toml`:
 
@@ -27,5 +28,9 @@ A new crate needs this in its `Cargo.toml`:
 [lints]
 workspace = true
 ```
+
+Tests may use `unwrap` and `expect`, through `rust/clippy.toml`. An integration test file with helpers outside `#[test]` starts with `#![cfg(test)]`.
+
+For a fixed pattern, use `kf_core::rx!("...")`. It compiles once and clippy still checks the literal.
 
 Clippy does not fail when it is missing, so a test in `rust/kf-quality/tests/` does.

@@ -5,7 +5,6 @@ use crate::merge_policy::{
     assess, CommitRollup, Decision, GhError, GhReader, GitHubReader, ReviewThread,
 };
 use crate::proc;
-use regex::Regex;
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
@@ -33,7 +32,7 @@ fn up(d: &Value, chave: &str) -> String {
 pub(crate) fn pr_ref(valor: &str) -> Result<String, String> {
     let v = valor.trim();
     let num = v.chars().all(|c| c.is_ascii_digit()) && !v.is_empty();
-    let url = Regex::new(r"^https://\S+/pull/\d+/?$").unwrap().is_match(v);
+    let url = kf_core::rx!(r"^https://\S+/pull/\d+/?$").is_match(v);
     if num || url {
         Ok(v.to_string())
     } else {

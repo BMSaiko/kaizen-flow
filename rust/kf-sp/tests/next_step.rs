@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::next_step::{
     decide, Audit, Facts, Pr, Remote, Repair, Step, Verdict, EC_BEHIND, EC_CONFLICT, EC_RED_CI,
 };

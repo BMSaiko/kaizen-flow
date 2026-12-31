@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::cli::sp_validate;
 use std::path::Path;
 

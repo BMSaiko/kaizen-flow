@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::cli::{sp_validate, sp_validate_hook};
 use serde_json::Value;
 use std::path::PathBuf;

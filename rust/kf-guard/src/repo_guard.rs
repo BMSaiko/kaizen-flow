@@ -168,15 +168,11 @@ const WRAPPERS: [&str; 10] = [
 ];
 
 fn assign_re() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(?s)^([A-Za-z_][A-Za-z0-9_]*)=(.*)$").unwrap())
+    kf_core::rx!(r"(?s)^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 }
 
 fn var_re() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))").unwrap()
-    })
+    kf_core::rx!(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 }
 
 pub fn program(toks: &[String]) -> Option<Program> {
@@ -459,7 +455,7 @@ fn check_hit(hit: &GitHit) -> Option<String> {
     None
 }
 
-fn glob_re(g: &str) -> Regex {
+fn glob_re(g: &str) -> Option<Regex> {
     let c: Vec<char> = g.chars().collect();
     let mut s = String::from("^");
     let mut i = 0;
@@ -482,7 +478,7 @@ fn glob_re(g: &str) -> Regex {
         i += 1;
     }
     s.push('$');
-    Regex::new(&s).unwrap()
+    Regex::new(&s).ok()
 }
 
 struct Exceptions(Vec<Regex>);
@@ -496,7 +492,11 @@ impl Exceptions {
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
-        Exceptions(list.iter().map(|g| glob_re(&g.to_lowercase())).collect())
+        Exceptions(
+            list.iter()
+                .filter_map(|g| glob_re(&g.to_lowercase()))
+                .collect(),
+        )
     }
 
     fn hit(&self, rel: &str) -> bool {
@@ -507,9 +507,10 @@ impl Exceptions {
 }
 
 fn create_only(rel: &str) -> bool {
-    static R: OnceLock<Regex> = OnceLock::new();
+    static R: OnceLock<Option<Regex>> = OnceLock::new();
     R.get_or_init(|| glob_re("knowledge/projects/*/*/sp/todo/*.md"))
-        .is_match(&rel.to_lowercase())
+        .as_ref()
+        .is_some_and(|r| r.is_match(&rel.to_lowercase()))
 }
 
 fn norm_lower(p: &str) -> String {
@@ -591,8 +592,8 @@ fn expand(tok: &str, vars: &HashMap<String, Option<String>>, literal: bool) -> O
         return None;
     }
     let out = var_re().replace_all(tok, |caps: &regex::Captures| {
-        let name = caps.get(1).or_else(|| caps.get(2)).unwrap().as_str();
-        match vars.get(name) {
+        let name = caps.get(1).or_else(|| caps.get(2)).map(|m| m.as_str());
+        match name.and_then(|n| vars.get(n)) {
             Some(Some(v)) if !v.is_empty() => v.clone(),
             _ => caps[0].to_string(),
         }
@@ -702,7 +703,9 @@ fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
             }
             continue;
         }
-        let p = p.unwrap();
+        let Some(p) = p else {
+            continue;
+        };
         let rest = &toks[p.off..];
         let arg = |k: usize| expand(&rest[k], &vars, lit(off + k));
         if p.name == "cd" || p.name == "set-location" {
@@ -793,14 +796,10 @@ pub fn slug_of(file: &str) -> String {
         Some(i) if i > 0 || base.starts_with('.') => &base[..i],
         _ => base,
     };
-    static D: OnceLock<Regex> = OnceLock::new();
-    let stem = D
-        .get_or_init(|| Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap())
+    let stem = kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$")
         .replace(stem, "")
         .into_owned();
-    static K: OnceLock<Regex> = OnceLock::new();
-    let kebab = K
-        .get_or_init(|| Regex::new(r"[^A-Za-z0-9]+").unwrap())
+    let kebab = kf_core::rx!(r"[^A-Za-z0-9]+")
         .replace_all(&stem, "-")
         .trim_matches('-')
         .to_lowercase();
@@ -1093,4 +1092,26 @@ pub fn check_state_change() -> Option<String> {
         "cwd": cwd,
     });
     check_input(&input, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oversized_exception_glob_is_dropped_and_widens_nothing() {
+        let dir = std::env::temp_dir().join(format!("kf-guard-glob-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".claude")).unwrap();
+        let globs = ["?".repeat(1_000_000), "docs/*.md".to_string()];
+        std::fs::write(
+            dir.join(".claude").join("worktree-excecoes.json"),
+            serde_json::to_string(&globs).unwrap(),
+        )
+        .unwrap();
+        let exceptions = Exceptions::load(&dir.to_string_lossy());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(exceptions.0.len(), 1);
+        assert!(exceptions.hit("docs/a.md"));
+        assert!(!exceptions.hit("src/a.rs"));
+    }
 }

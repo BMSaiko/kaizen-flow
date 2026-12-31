@@ -18,7 +18,6 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
 
 const LEITORES: [&str; 16] = [
     "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd",
@@ -26,13 +25,7 @@ const LEITORES: [&str; 16] = [
 ];
 
 fn segredos() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(
-            r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)\n?\z",
-        )
-        .unwrap()
-    })
+    kf_core::rx!(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)\n?\z")
 }
 
 pub(crate) fn e_segredo(caminho: &str) -> bool {
@@ -373,15 +366,16 @@ fn segmentos_sep(cmd: &str) -> Vec<(Vec<String>, String)> {
     let cmd = spaced(cmd);
     let cmd = cmd.as_str();
     let toks = shlex(cmd).unwrap_or_else(|| cmd.split_whitespace().map(String::from).collect());
-    let mut segs: Vec<(Vec<String>, String)> = vec![(vec![], String::new())];
+    let mut segs: Vec<(Vec<String>, String)> = Vec::new();
+    let mut current = Vec::new();
     for t in toks {
         if matches!(t.as_str(), "&&" | "||" | ";" | "|") {
-            segs.last_mut().unwrap().1 = t;
-            segs.push((vec![], String::new()));
+            segs.push((std::mem::take(&mut current), t));
         } else {
-            segs.last_mut().unwrap().0.push(t);
+            current.push(t);
         }
     }
+    segs.push((current, String::new()));
     segs.into_iter().filter(|(s, _)| !s.is_empty()).collect()
 }
 

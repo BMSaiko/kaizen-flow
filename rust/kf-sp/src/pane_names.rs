@@ -1,5 +1,4 @@
 use crate::panel_state;
-use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 use std::fs;
@@ -28,11 +27,10 @@ fn same_path(a: &str, b: &str) -> bool {
 
 fn clean(text: &str) -> String {
     let lower = text.to_lowercase();
-    let a = Regex::new(r"[^a-z0-9]+")
-        .unwrap()
+    let a = kf_core::rx!(r"[^a-z0-9]+")
         .replace_all(&lower, "-")
         .into_owned();
-    let b = Regex::new(r"-+").unwrap().replace_all(&a, "-").into_owned();
+    let b = kf_core::rx!(r"-+").replace_all(&a, "-").into_owned();
     b.trim_matches('-').to_string()
 }
 
@@ -169,10 +167,7 @@ fn read_pruned(alive: Option<&[String]>, root: Option<&Path>) -> Result<Entries,
 }
 
 fn valid_name(name: &str) -> bool {
-    name.chars().count() <= MAX_NAME
-        && Regex::new(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-            .unwrap()
-            .is_match(name)
+    name.chars().count() <= MAX_NAME && kf_core::rx!(r"^[a-z0-9]+(-[a-z0-9]+)*$").is_match(name)
 }
 
 pub struct Register<'a> {

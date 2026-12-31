@@ -261,7 +261,7 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
 
 #[cfg(test)]
 pub(crate) fn invalidate() {
-    cache().lock().unwrap().clear();
+    cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
 
 fn argv(repo: &str, args: &[&str]) -> Vec<String> {
@@ -278,13 +278,16 @@ pub fn run_with(
 ) -> std::io::Result<Output> {
     let key = argv(repo, args);
     if use_cache {
-        if let Some(hit) = cache().lock().unwrap().get(&key) {
+        if let Some(hit) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
             return Ok(hit.clone());
         }
     }
     let out = runner(&key)?;
     if use_cache {
-        cache().lock().unwrap().insert(key, out.clone());
+        cache()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, out.clone());
     }
     Ok(out)
 }

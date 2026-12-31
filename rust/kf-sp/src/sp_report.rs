@@ -3,7 +3,6 @@ use crate::gates::parse_gates;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip, universal_newlines};
 use crate::sp_list::Sp;
-use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,10 +12,6 @@ const DEFAULT_TIMEOUT: u64 = 300;
 const FRAGMENT_MIN: usize = 6;
 pub const USAGE: &str =
     "usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp\n";
-
-fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("fixed regex is valid")
-}
 
 #[derive(Clone)]
 pub struct GateSpec {
@@ -32,8 +27,8 @@ pub struct GateResult {
 }
 
 pub fn section(text: &str, prefix: &str) -> String {
-    let head = rx(&format!(r"^##\s+{}", regex::escape(prefix)));
-    let boundary = rx(r"^##\s");
+    let head = kf_core::rx::built(&format!(r"^##\s+{}", regex::escape(prefix)));
+    let boundary = kf_core::rx!(r"^##\s");
     let mut body = String::new();
     let mut inside = false;
     for line in text.split_inclusive('\n') {
@@ -50,8 +45,8 @@ pub fn section(text: &str, prefix: &str) -> String {
 }
 
 pub(crate) fn difficulties(text: &str) -> Vec<String> {
-    let line_rx = rx(r"(?i)^(?:[-*]\s*)?Reflect\b[^:\n]*:\s*\S");
-    let no_patch = rx(r"(?i)^(?:[-*]\s*)?Reflect\s+[^:]*:\s*sem patch\.?\s*$");
+    let line_rx = kf_core::rx!(r"(?i)^(?:[-*]\s*)?Reflect\b[^:\n]*:\s*\S");
+    let no_patch = kf_core::rx!(r"(?i)^(?:[-*]\s*)?Reflect\s+[^:]*:\s*sem patch\.?\s*$");
     splitlines(&section(text, "Reflect"))
         .into_iter()
         .map(strip)
@@ -80,9 +75,9 @@ pub(crate) fn behind_warning(behind: u64, base: &str) -> String {
 }
 
 pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
-    let cmd_rx = rx(r"^\s*-\s*cmd:\s*(.*?)\s*$");
-    let key_rx = rx(r"^\s+(cwd|timeout|inputs|cache):\s*(.*?)\s*$");
-    let gates_rx = rx(r"^gates:\s*$");
+    let cmd_rx = kf_core::rx!(r"^\s*-\s*cmd:\s*(.*?)\s*$");
+    let key_rx = kf_core::rx!(r"^\s+(cwd|timeout|inputs|cache):\s*(.*?)\s*$");
+    let gates_rx = kf_core::rx!(r"^gates:\s*$");
     let mut gates: Vec<GateSpec> = Vec::new();
     let mut inside = false;
     let fallback = gate_timeout(text, DEFAULT_TIMEOUT);
@@ -184,7 +179,7 @@ pub fn generate(
         .filter(|l| !l.is_empty())
         .map(|l| strip(l.trim_start_matches(['-', '*', ' '])).to_string())
         .collect();
-    let open_rx = rx(r"(?m)^- \[ \]\s*(.+)$");
+    let open_rx = kf_core::rx!(r"(?m)^- \[ \]\s*(.+)$");
     let open: Vec<String> = open_rx
         .captures_iter(&section(text, "4."))
         .map(|m| strip(&m[1]).to_string())
@@ -307,7 +302,7 @@ fn project_ok(sp: &Sp, project: &str) -> bool {
 }
 
 fn drop_date(s: &str) -> String {
-    rx(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    kf_core::rx!(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$")
         .replace(s, "")
         .into_owned()
 }
@@ -338,7 +333,7 @@ pub fn find<'a>(sps: &'a [Sp], reference: &str, project: &str) -> Vec<&'a Sp> {
     }
     if base.chars().count() < FRAGMENT_MIN
         || base.contains('/')
-        || rx(r"\d{4}-\d{2}-\d{2}").is_match(&base)
+        || kf_core::rx!(r"\d{4}-\d{2}-\d{2}").is_match(&base)
     {
         return Vec::new();
     }

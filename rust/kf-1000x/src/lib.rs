@@ -64,7 +64,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Some("status") => {
             let state = load(&dir);
             let out = if args.iter().any(|a| a == "--json") {
-                format!("{}\n", serde_json::to_string(&state).unwrap())
+                format!("{}\n", serde_json::json!(state))
             } else {
                 format!("mode={} iterations={}\n", state.mode, state.iterations)
             };

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_orq::sp_close::{close, Opts};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

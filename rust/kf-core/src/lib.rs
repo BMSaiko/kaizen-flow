@@ -8,6 +8,7 @@ pub mod env_scrub;
 pub mod parallel;
 pub mod pending_handoff;
 pub mod pytext;
+pub mod rx;
 pub mod secret_scan;
 pub mod session;
 

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::sp_gates::*;
 use std::path::{Path, PathBuf};
 use std::time::Instant;

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_usage::pricing::{ModelPrice, Pricing};
 use kf_usage::sources::read_claude;
 use std::fs;

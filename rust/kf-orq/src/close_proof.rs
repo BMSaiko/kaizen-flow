@@ -1,6 +1,5 @@
 use crate::sp_close::{changed_paths, front_value};
 use kf_sp::sp_list::Sp;
-use regex::Regex;
 use std::path::Path;
 use std::process::Command;
 
@@ -64,16 +63,14 @@ pub fn docs_only(files: &[String]) -> bool {
 }
 
 pub fn has_verify_table(text: &str) -> bool {
-    let table = Regex::new(r"(?m)^\|[ \t:|-]*---[ \t:|-]*\r?\n\|.*[^ \t|\r-].*$")
-        .expect("fixed regex is valid");
+    let table = kf_core::rx!(r"(?m)^\|[ \t:|-]*---[ \t:|-]*\r?\n\|.*[^ \t|\r-].*$");
     table.is_match(text) && text.to_lowercase().contains("dogfood")
 }
 
 pub fn has_e2e_gate(text: &str) -> bool {
     let head = text.split("\n---").next().unwrap_or_default();
-    let marked = Regex::new(r"(?m)^[ \t]+e2e:[ \t]*true[ \t]*\r?$").expect("fixed regex is valid");
-    let named = Regex::new(r"(?im)^[ \t]*-[ \t]*cmd:.*(\be2e\b|playwright|cypress)")
-        .expect("fixed regex is valid");
+    let marked = kf_core::rx!(r"(?m)^[ \t]+e2e:[ \t]*true[ \t]*\r?$");
+    let named = kf_core::rx!(r"(?im)^[ \t]*-[ \t]*cmd:.*(\be2e\b|playwright|cypress)");
     marked.is_match(head) || named.is_match(head)
 }
 

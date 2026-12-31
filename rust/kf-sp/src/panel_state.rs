@@ -216,8 +216,11 @@ pub fn read_queue(queue: &str, root_arg: Option<&Path>) -> Result<Value, StateEr
         })
         .unwrap_or_default();
     let mut out = Map::new();
-    for s in order.iter().filter(|s| sps.iter().any(|(n, _)| n == *s)) {
-        let sp = sps.iter().find(|(n, _)| n == s).unwrap().1.clone();
+    for (s, sp) in order.iter().filter_map(|s| {
+        sps.iter()
+            .find(|(n, _)| n == s)
+            .map(|(_, sp)| (s, sp.clone()))
+    }) {
         out.insert(s.clone(), Value::Object(sp));
     }
     for (n, sp) in &sps {
@@ -362,7 +365,11 @@ pub fn claim_slot(
 pub fn queues(root_arg: Option<&Path>) -> Vec<Value> {
     let mut out = Vec::new();
     for d in queue_dirs(&root(root_arg)) {
-        let dir_name = d.file_name().unwrap().to_string_lossy().into_owned();
+        let dir_name = d
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         let mut data = match read_json(&d.join("fila.json")) {
             Ok(m) => m,
             Err(_) => {
@@ -404,7 +411,7 @@ pub fn queues(root_arg: Option<&Path>) -> Vec<Value> {
             .collect();
         let mut list: Vec<Value> = Vec::new();
         for s in &ordered {
-            list.push(sps.iter().find(|(n, _)| n == s).unwrap().1.clone());
+            list.extend(sps.iter().find(|(n, _)| n == s).map(|(_, sp)| sp.clone()));
         }
         for (n, v) in &sps {
             if !ordered.contains(n) {

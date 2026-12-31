@@ -2,8 +2,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use regex::Regex;
-
 use crate::json::{self, Json};
 use crate::loops;
 
@@ -68,31 +66,27 @@ fn state_path(skill: &str, base: Option<&Path>) -> Result<PathBuf, String> {
 pub(crate) fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> {
     let original = text.to_lowercase();
     let mut t = text.trim().to_lowercase();
-    let prefix = Regex::new(r"^at[eé]\s+[aà]s\s+").unwrap();
+    let prefix = kf_core::rx!(r"^at[eé]\s+[aà]s\s+");
     t = prefix.replace(&t, "").to_string();
-    if Regex::new(r"^\d{1,2}$").unwrap().is_match(&t)
+    if kf_core::rx!(r"^\d{1,2}$").is_match(&t)
         && (original.contains("até") || original.contains("ate"))
     {
         t = format!("{t}:00");
     }
-    t = Regex::new(r"^(\d{1,2})h(\d{2})$")
-        .unwrap()
+    t = kf_core::rx!(r"^(\d{1,2})h(\d{2})$")
         .replace(&t, "$1:$2")
         .to_string();
-    if Regex::new(r"^\d{9,}$").unwrap().is_match(&t) {
+    if kf_core::rx!(r"^\d{9,}$").is_match(&t) {
         return t.parse::<i64>().map_err(|e| e.to_string());
     }
-    if let Some(c) = Regex::new(r"^(\d+(?:\.\d+)?)\s*([hm])$")
-        .unwrap()
-        .captures(&t)
-    {
+    if let Some(c) = kf_core::rx!(r"^(\d+(?:\.\d+)?)\s*([hm])$").captures(&t) {
         let amount: f64 = c[1]
             .parse()
             .map_err(|_| format!("fim inválido: '{text}'"))?;
         let mult = if &c[2] == "h" { 3600.0 } else { 60.0 };
         return Ok((now as f64 + amount * mult) as i64);
     }
-    if let Some(c) = Regex::new(r"^(\d{1,2}):(\d{2})$").unwrap().captures(&t) {
+    if let Some(c) = kf_core::rx!(r"^(\d{1,2}):(\d{2})$").captures(&t) {
         let (h, m): (u32, u32) = (c[1].parse().unwrap_or(99), c[2].parse().unwrap_or(99));
         if h > 23 {
             return Err("hour must be in 0..23".to_string());
@@ -141,7 +135,7 @@ pub(crate) fn set_state(
     fields: &[(&str, Json)],
 ) -> Result<Json, String> {
     let path = state_path(skill, base)?;
-    let dir = path.parent().unwrap().to_path_buf();
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut data = vec![
         ("skill".to_string(), Json::Str(skill.to_string())),
@@ -254,8 +248,7 @@ pub(crate) fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64
 }
 
 fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
-    let slug = Regex::new(r"[^a-z0-9-]")
-        .unwrap()
+    let slug = kf_core::rx!(r"[^a-z0-9-]")
         .replace_all(&repo.to_lowercase(), "-")
         .to_string();
     if !loops::nome_valido(&slug) {

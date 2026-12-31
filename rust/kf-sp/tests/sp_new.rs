@@ -1,3 +1,4 @@
+#![cfg(test)]
 use jiff::civil::Date;
 use kf_sp::sp_new::{create, Auth, NewSp, Perfil};
 use std::path::Path;

@@ -6,7 +6,6 @@ use crate::pytext::{repr, splitlines, strip};
 use crate::Aviso;
 use regex::Regex;
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 const REQUIRED_FIELDS: [&str; 8] = [
     "status", "created", "updated", "phase", "slug", "date", "project", "priority",
@@ -53,11 +52,7 @@ impl<'a> Sp<'a> {
 }
 
 fn heading() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(r"^##[\s\x1c-\x1f]+([0-9]+)\.[\s\x1c-\x1f]*(.*?)[\s\x1c-\x1f]*$")
-            .expect("regex fixa válida")
-    })
+    kf_core::rx!(r"^##[\s\x1c-\x1f]+([0-9]+)\.[\s\x1c-\x1f]*(.*?)[\s\x1c-\x1f]*$")
 }
 
 /// Mapa número da secção → corpo (texto até ao próximo `## `).
@@ -335,7 +330,7 @@ fn errors_ship(fm: &Frontmatter, texto: &str, folder: Option<&str>) -> Vec<Aviso
     if fm.get("merge").is_none() {
         errors.push("SP de repo de código exige 'merge' explícito (auto|pergunta|nunca)".into());
     }
-    let ship = Regex::new(r"(?i)\bship\b").expect("regex fixa válida");
+    let ship = kf_core::rx!(r"(?i)\bship\b");
     let steps = sections(texto).get(&7).cloned().unwrap_or_default();
     if !ship.is_match(&steps) {
         errors.push("SP de repo de código exige a fase Ship em '7. Steps'".into());

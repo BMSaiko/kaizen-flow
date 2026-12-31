@@ -4,15 +4,10 @@ use kf_sp::chaining::civil_de_dias;
 use kf_sp::frontmatter;
 use kf_sp::sp_list::Sp;
 use kf_sp::sp_report::common_dir;
-use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 type Res<T> = Result<T, String>;
-
-fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("fixed regex is valid")
-}
 
 fn agora() -> i64 {
     if let Some(n) = std::env::var("KF_NOW")
@@ -246,7 +241,7 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
         .find(|&i| lines[i].trim() == "---")
         .ok_or("frontmatter sem fecho")?;
     let stamp = iso_z(agora());
-    let updated = rx(r"^updated:.*$");
+    let updated = kf_core::rx!(r"^updated:.*$");
     let slot = (1..end).find(|&i| updated.is_match(lines[i].trim_end_matches(['\r', '\n'])));
     match slot {
         Some(i) => lines[i] = format!("updated: {stamp}{eol}"),

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_orq::sp_close::{
     avisos, budget_report, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo,
     in_queue_at, merged_pr_url, next_step, out_of_sync, readiness, reflect_pendentes,

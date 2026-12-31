@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Porte de `test_kf_engine_golden.py`: a matriz de 118 goldens `golden-kf-engine` vs `kf engine`.
 
 use kf_parity::{load_cases, run_golden};

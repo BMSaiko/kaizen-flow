@@ -309,7 +309,9 @@ fn restore(
             .iter()
             .find(|c| c["n"].as_i64() == Some(k))
             .ok_or_else(|| format!("checkpoint {k} não existe para '{slug}'"))?,
-        _ => cps.last().unwrap(),
+        _ => cps
+            .last()
+            .ok_or_else(|| format!("sem checkpoints para '{slug}'"))?,
     };
     if head(repo)? != cp["head"].as_str().unwrap_or("") {
         return Err("o HEAD mudou desde o checkpoint; rollback manual".to_string());

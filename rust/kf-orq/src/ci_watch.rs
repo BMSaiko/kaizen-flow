@@ -1,6 +1,5 @@
 use crate::pr_watch::{classify, has_no_checks, pr_ref, NO_CHECKS_GRACE_SECS};
 use crate::proc;
-use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -120,7 +119,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 }
 
 pub fn parse_epoch(s: &str) -> Option<i64> {
-    let re = Regex::new(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$").unwrap();
+    let re = kf_core::rx!(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$");
     let c = re.captures(s.trim())?;
     let n = |i: usize| c[i].parse::<i64>().ok();
     let days = days_from_civil(n(1)?, n(2)?, n(3)?);
@@ -165,7 +164,7 @@ pub(crate) fn workflow_medians(history: &Value) -> HashMap<String, i64> {
 }
 
 pub fn run_id(url: &str) -> Option<String> {
-    let re = Regex::new(r"/actions/runs/(\d+)").unwrap();
+    let re = kf_core::rx!(r"/actions/runs/(\d+)");
     re.captures(url).map(|c| c[1].to_string())
 }
 
@@ -269,7 +268,7 @@ pub(crate) fn stuck_checks(
 }
 
 pub fn parse_flakes(content: &str) -> Vec<String> {
-    let re = Regex::new(r#"^\s*pattern\s*=\s*"((?:[^"\\]|\\.)*)"\s*$"#).unwrap();
+    let re = kf_core::rx!(r#"^\s*pattern\s*=\s*"((?:[^"\\]|\\.)*)"\s*$"#);
     content
         .lines()
         .filter_map(|l| re.captures(l).map(|c| c[1].replace("\\\"", "\"")))
@@ -298,7 +297,7 @@ impl Class {
 
 fn log_payload(line: &str) -> String {
     let text = line.rsplit('\t').next().unwrap_or(line).trim();
-    let re = Regex::new(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s*").unwrap();
+    let re = kf_core::rx!(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s*");
     let text = re.replace(text, "");
     text.chars().take(EVIDENCE_LINE_CHARS).collect()
 }
@@ -358,11 +357,15 @@ pub struct Options {
 }
 
 fn event(state: &str, failing_job: Option<&str>, action: &str, log: Option<&str>) -> String {
+    event_value(state, failing_job, action, log).to_string()
+}
+
+fn event_value(state: &str, failing_job: Option<&str>, action: &str, log: Option<&str>) -> Value {
     let mut v = json!({"state": state, "failing_job": failing_job, "action": action});
     if let Some(l) = log {
         v["log"] = json!(l);
     }
-    v.to_string()
+    v
 }
 
 fn event_ex(
@@ -372,7 +375,7 @@ fn event_ex(
     class: Option<(Class, &str)>,
     reason: Option<&str>,
 ) -> String {
-    let mut v: Value = serde_json::from_str(&event(state, failing_job, action, None)).unwrap();
+    let mut v = event_value(state, failing_job, action, None);
     if let Some((c, evidence)) = class {
         v["class"] = json!(c.label());
         v["evidence"] = json!(evidence);
@@ -558,15 +561,13 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
                 };
             }
             "pendente" => {
-                if medians.is_none() {
-                    medians = Some(
-                        gh.history()
-                            .map(|h| workflow_medians(&h))
-                            .unwrap_or_default(),
-                    );
-                }
+                let known = medians.get_or_insert_with(|| {
+                    gh.history()
+                        .map(|h| workflow_medians(&h))
+                        .unwrap_or_default()
+                });
                 let now = (env.now)();
-                let stuck = stuck_checks(&view, medians.as_ref().unwrap(), now, o.threshold_secs);
+                let stuck = stuck_checks(&view, known, now, o.threshold_secs);
                 if let Some(s) = stuck.first() {
                     if restarted.contains(&s.run) {
                         emit(env, event("infra-stuck", Some(&s.job), "none", None));

@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 regex = "1"
+kf-core = { path = "../kf-core" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tempfile = "3"
 

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_bottlenecks::{analyze_cached, analyze_dir, to_json};
 use std::fs;
 use std::path::Path;

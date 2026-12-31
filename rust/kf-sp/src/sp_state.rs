@@ -6,7 +6,6 @@ use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip};
 use crate::sp_list::Sp;
 use crate::sp_report::{git_line, sp_root_of};
-use regex::Regex;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -104,11 +103,11 @@ pub fn stale_progress(lines: &[String], git_files: &[String]) -> Option<String> 
 }
 
 pub fn section(text: &str, prefix: &str) -> String {
-    let head = Regex::new(&format!(r"(?m)^##\s+{}[^\n]*\n", regex::escape(prefix))).unwrap();
+    let head = kf_core::rx::built(&format!(r"(?m)^##\s+{}[^\n]*\n", regex::escape(prefix)));
     let Some(found) = head.find(text) else {
         return String::new();
     };
-    let next = Regex::new(r"(?m)^##\s").unwrap();
+    let next = kf_core::rx!(r"(?m)^##\s");
     let end = next
         .find_at(text, found.end())
         .map_or(text.len(), |m| m.start());
@@ -126,16 +125,13 @@ fn project_ok(sp: &Sp, project: Option<&str>) -> bool {
 }
 
 fn without_date(slug: &str) -> String {
-    Regex::new(r"-\d{4}-\d{2}-\d{2}$")
-        .unwrap()
+    kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$")
         .replace(slug, "")
         .into_owned()
 }
 
 fn fragment<'a>(sps: &[&'a Sp], reference: &str) -> Vec<&'a Sp> {
-    let has_date = Regex::new(r"\d{4}-\d{2}-\d{2}")
-        .unwrap()
-        .is_match(reference);
+    let has_date = kf_core::rx!(r"\d{4}-\d{2}-\d{2}").is_match(reference);
     if reference.chars().count() < FRAGMENT_MIN || reference.contains('/') || has_date {
         return Vec::new();
     }
@@ -224,13 +220,13 @@ pub fn estado(
         .filter(|d| !done.contains(d))
         .collect();
 
-    let criteria = Regex::new(r"(?m)^- \[([ xX])\]").unwrap();
+    let criteria = kf_core::rx!(r"(?m)^- \[([ xX])\]");
     let checked = criteria
         .captures_iter(&section(&text, "4."))
         .filter(|c| c[1].eq_ignore_ascii_case("x"))
         .count();
     let total = criteria.captures_iter(&section(&text, "4.")).count();
-    let step_re = Regex::new(r"(?m)^\d+\.\s+(.*)").unwrap();
+    let step_re = kf_core::rx!(r"(?m)^\d+\.\s+(.*)");
     let steps: Vec<String> = step_re
         .captures_iter(&section(&text, "7."))
         .map(|c| c[1].to_string())
@@ -395,11 +391,13 @@ pub fn list(root: Option<&Path>, as_json: bool, all: bool) -> String {
     if !all {
         queues.retain(|f| {
             f.get("erro").is_some()
-                || f["sps"].as_array().is_none_or(|a| a.is_empty())
-                || f["sps"].as_array().unwrap().iter().any(|sp| {
-                    !sp.get("estado")
-                        .and_then(|v| v.as_str())
-                        .is_some_and(crate::state_base::is_final)
+                || f["sps"].as_array().is_none_or(|a| {
+                    a.is_empty()
+                        || a.iter().any(|sp| {
+                            !sp.get("estado")
+                                .and_then(|v| v.as_str())
+                                .is_some_and(crate::state_base::is_final)
+                        })
                 })
         });
     }

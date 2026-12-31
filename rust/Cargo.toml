@@ -13,6 +13,8 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [workspace.lints.clippy]
 allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
 
 [profile.dev]
 debug = "line-tables-only"

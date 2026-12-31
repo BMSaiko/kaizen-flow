@@ -484,6 +484,7 @@ dependencies = [
 name = "kf-1000x"
 version = "0.5.0"
 dependencies = [
+ "kf-core",
  "kf-test",
  "regex",
  "serde",
@@ -505,6 +506,7 @@ dependencies = [
 name = "kf-catalog"
 version = "0.5.0"
 dependencies = [
+ "kf-core",
  "regex",
  "serde_json",
  "tempfile",
@@ -713,6 +715,7 @@ dependencies = [
 name = "kf-pr"
 version = "0.5.0"
 dependencies = [
+ "kf-core",
  "kf-sp",
  "kf-test",
  "regex",
@@ -735,6 +738,7 @@ name = "kf-quality"
 version = "0.5.0"
 dependencies = [
  "fancy-regex",
+ "kf-core",
  "regex",
  "ruff_python_parser",
  "serde",

@@ -4,7 +4,6 @@ use jiff::civil::DateTime;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 pub const STATES: [&str; 6] = [
     "pendente",
@@ -93,13 +92,11 @@ pub fn py_str(value: &Value) -> String {
 }
 
 fn name_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,149}\n?\z").unwrap())
+    kf_core::rx!(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,149}\n?\z")
 }
 
 fn device_re() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|\n?\z)").unwrap())
+    kf_core::rx!(r"(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|\n?\z)")
 }
 
 pub fn name(value: &str, what: &str) -> Result<(), StateError> {
@@ -324,7 +321,10 @@ pub fn find(root: &Path, slug: &str) -> Result<String, StateError> {
         candidates.push((
             !finished,
             created,
-            dir.file_name().unwrap().to_string_lossy().into_owned(),
+            dir.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
         ));
     }
     candidates.into_iter().max().map(|c| c.2).ok_or_else(|| {

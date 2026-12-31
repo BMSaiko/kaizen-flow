@@ -86,15 +86,10 @@ pub fn collect(
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        rows.push((
-            folders
-                .iter()
-                .position(|f| *f == parts[parts.len() - 2])
-                .unwrap(),
-            slug,
-            parts[parts.len() - 2].to_string(),
-            rel,
-        ));
+        let Some(order) = folders.iter().position(|f| *f == parts[parts.len() - 2]) else {
+            continue;
+        };
+        rows.push((order, slug, parts[parts.len() - 2].to_string(), rel));
     }
     rows.sort();
     rows
@@ -185,7 +180,7 @@ fn splitlines_keeps(text: &str) -> Vec<String> {
             out.push(std::mem::take(&mut cur));
         } else if c == '\r' {
             if it.peek() == Some(&'\n') {
-                cur.push(it.next().unwrap());
+                cur.extend(it.next());
             }
             out.push(std::mem::take(&mut cur));
         }

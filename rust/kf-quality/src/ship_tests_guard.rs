@@ -12,13 +12,14 @@ use std::process::Command;
 
 pub const APOSENTADOS: &str = "core/scripts/testes_aposentados.txt";
 
-fn padrao_teste() -> Regex {
-    Regex::new(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]+\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$")
-        .expect("regex")
+fn padrao_teste() -> &'static Regex {
+    kf_core::rx!(
+        r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]+\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$"
+    )
 }
 
-fn padrao_assert() -> Regex {
-    Regex::new(r"\bassert\w*\b|\bexpect\s*\(|\bassert\.\w+\s*\(").expect("regex")
+fn padrao_assert() -> &'static Regex {
+    kf_core::rx!(r"\bassert\w*\b|\bexpect\s*\(|\bassert\.\w+\s*\(")
 }
 
 /// True se `path` é um ficheiro de teste (convenções pytest, jest/vitest, go).

@@ -1,5 +1,4 @@
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
-use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -12,10 +11,6 @@ pub struct Outcome {
     pub line: String,
     pub recurrent: bool,
     pub applied: bool,
-}
-
-fn rx(p: &str) -> Regex {
-    Regex::new(p).expect("fixed regex is valid")
 }
 
 fn clean_cause(raw: &str) -> Res<String> {
@@ -48,7 +43,7 @@ pub fn prior_causes(text: &str) -> Vec<String> {
     let Some((s, e)) = section_range(&lines) else {
         return Vec::new();
     };
-    let line = rx(r"^[ \t]*(?:[-*][ \t]+)?Reflect [\w-]+:\s*(.+)$");
+    let line = kf_core::rx!(r"^[ \t]*(?:[-*][ \t]+)?Reflect [\w-]+:\s*(.+)$");
     lines[s + 1..e]
         .iter()
         .filter_map(|l| line.captures(l))
@@ -145,7 +140,7 @@ pub fn record(
     cause: &str,
     patch: Option<&Path>,
 ) -> Res<Outcome> {
-    if !rx(r"^[a-z][a-z-]*$").is_match(fase) {
+    if !kf_core::rx!(r"^[a-z][a-z-]*$").is_match(fase) {
         return Err(format!("fase inválida: {fase}"));
     }
     let cause = clean_cause(cause)?;

@@ -30,8 +30,8 @@ impl From<String> for Falha {
     }
 }
 
-fn tipo_re() -> Regex {
-    Regex::new(r"^(\w+)(\([^)]*\))?(!)?:\s*(.+)$").unwrap()
+fn tipo_re() -> &'static Regex {
+    kf_core::rx!(r"^(\w+)(\([^)]*\))?(!)?:\s*(.+)$")
 }
 
 fn seccao(tipo: &str) -> Option<&'static str> {
@@ -48,7 +48,10 @@ pub(crate) fn calcular_bump(commits: &Commits) -> Option<&'static str> {
     let mut nivel = None;
     for (assunto, corpo) in commits {
         let m = re.captures(assunto);
-        let tipo = m.as_ref().map(|c| c.get(1).unwrap().as_str()).unwrap_or("");
+        let tipo = m
+            .as_ref()
+            .and_then(|c| c.get(1).map(|t| t.as_str()))
+            .unwrap_or("");
         if m.as_ref().is_some_and(|c| c.get(3).is_some()) || corpo.contains("BREAKING CHANGE") {
             return Some("major");
         }
@@ -80,8 +83,8 @@ fn entradas(commits: &Commits) -> String {
     let mut por: Vec<(&str, Vec<String>)> = Vec::new();
     for (assunto, _) in commits {
         if let Some(m) = re.captures(assunto) {
-            if let Some(s) = seccao(m.get(1).unwrap().as_str()) {
-                let t = m.get(4).unwrap().as_str().to_string();
+            if let Some(s) = seccao(&m[1]) {
+                let t = m[4].to_string();
                 match por.iter_mut().find(|(k, _)| *k == s) {
                     Some((_, v)) => v.push(t),
                     None => por.push((s, vec![t])),
@@ -341,7 +344,7 @@ fn shlex(s: &str) -> Vec<String> {
                             Some('"') | Some('\\') | Some('$') | Some('`')
                         ) =>
                         {
-                            cur.push(it.next().unwrap())
+                            cur.extend(it.next())
                         }
                         _ => cur.push(q),
                     }

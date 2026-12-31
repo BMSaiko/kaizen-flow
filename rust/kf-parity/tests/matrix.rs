@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_parity::run_cli;
 use std::path::Path;
 

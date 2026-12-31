@@ -206,8 +206,8 @@ pub(crate) fn links_partidos(raiz: &Path) -> Vec<Partido> {
 }
 
 pub(crate) fn broken_links_with_cache(raiz: &Path, cache_override: Option<&Path>) -> Vec<Partido> {
-    let wikilink = Regex::new(r"\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|[^\]\n]*)?\]\]").unwrap();
-    let codigo = Regex::new(r"(?s)```.*?```|`[^`\n]*`").unwrap();
+    let wikilink = kf_core::rx!(r"\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|[^\]\n]*)?\]\]");
+    let codigo = kf_core::rx!(r"(?s)```.*?```|`[^`\n]*`");
     let ficheiros = md_files(raiz);
     let cache_file = match cache_override {
         Some(dir) => cache_file_em(dir, raiz),

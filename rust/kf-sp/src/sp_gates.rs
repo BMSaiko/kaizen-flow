@@ -3,7 +3,6 @@ use crate::gates::{command_unquoted, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
-use regex::Regex;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -150,7 +149,7 @@ pub fn gate_problems(gates: &[RunGate]) -> Vec<String> {
 }
 
 pub fn warnings(gates: &[RunGate]) -> Vec<String> {
-    let full_suite = Regex::new(r"\bpytest\s+scripts\b").expect("fixed regex");
+    let full_suite = kf_core::rx!(r"\bpytest\s+scripts\b");
     gates
         .iter()
         .enumerate()
@@ -737,7 +736,7 @@ pub fn tests_phase(repo: &Path, timeout: u64) -> (i32, Vec<Outcome>) {
 }
 
 pub fn attempts(text: &str) -> u32 {
-    let re = Regex::new(r"(?m)^- tentativa \d+: .*? rc=(\d+)").expect("fixed regex");
+    let re = kf_core::rx!(r"(?m)^- tentativa \d+: .*? rc=(\d+)");
     re.captures_iter(text)
         .fold(0, |n, c| if &c[1] == "0" { 0 } else { n + 1 })
 }

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_1000x::run;
 use std::fs;
 

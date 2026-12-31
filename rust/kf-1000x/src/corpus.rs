@@ -1,4 +1,3 @@
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::process::Command;
@@ -24,8 +23,8 @@ const DEFAULT_SPEC: &str = "rust/kf-1000x/corpus/kf-spec.json";
 const DEFAULT_BASELINE: &str = "rust/kf-1000x/corpus/kf-baseline.json";
 
 pub fn normalize(text: &str) -> String {
-    let stamp = Regex::new(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?").unwrap();
-    let version = Regex::new(r#""version": "\d+\.\d+\.\d+""#).unwrap();
+    let stamp = kf_core::rx!(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?");
+    let version = kf_core::rx!(r#""version": "\d+\.\d+\.\d+""#);
     let stamped = stamp.replace_all(text, "<ts>");
     version
         .replace_all(&stamped, r#""version": "<version>""#)
@@ -122,7 +121,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     match args.first().map(String::as_str) {
         Some("record") => {
             let out = flag(args, "--out").unwrap_or_else(|| DEFAULT_BASELINE.to_string());
-            let text = serde_json::to_string_pretty(&records).unwrap();
+            let text = match serde_json::to_string_pretty(&records) {
+                Ok(text) => text,
+                Err(e) => return (String::new(), format!("corpus: {e}\n"), 1),
+            };
             match fs::write(&out, text) {
                 Ok(()) => (
                     format!("recorded {} cases\n", records.len()),

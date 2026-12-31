@@ -2,7 +2,6 @@
 use kf_sp::frontmatter;
 use kf_sp::pyargs::{parse, Opt, AJUDA};
 use kf_sp::pytext::{is_space, strip, universal_newlines};
-use regex::Regex;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -87,7 +86,7 @@ fn bloco(texto: &str) -> &str {
 
 fn proofs_and_gates(sp: &str) -> Vec<String> {
     let mut linhas = Vec::new();
-    let rx = Regex::new(r"[\w./\\-]*proofs[/\\][\w./\-]+").unwrap();
+    let rx = kf_core::rx!(r"[\w./\\-]*proofs[/\\][\w./\-]+");
     let caminhos: BTreeSet<&str> = rx.find_iter(sp).map(|m| m.as_str()).collect();
     if !caminhos.is_empty() {
         linhas.push(format!(
@@ -312,7 +311,7 @@ pub fn corpo(
         proofs_block(pacote, url_base)?
     };
     if visuais.contains("```mermaid") {
-        let drawn = Regex::new(r"(?ms)^```mermaid[ \t]*\n.*?^```[ \t]*\n?").unwrap();
+        let drawn = kf_core::rx!(r"(?ms)^```mermaid[ \t]*\n.*?^```[ \t]*\n?");
         partes[0] = strip(&drawn.replace_all(&partes[0], "")).to_string();
     }
     if let Some(a) = auditoria {
@@ -348,7 +347,7 @@ pub fn corpo(
     } else {
         format!("{}\n\n{visuais}", tpl.trim_end_matches(is_space))
     };
-    let atrib = Regex::new(r"(?im)^.*(co-authored-by|generated with).*\n?").unwrap();
+    let atrib = kf_core::rx!(r"(?im)^.*(co-authored-by|generated with).*\n?");
     let t = atrib.replace_all(&tpl, "");
     Ok((
         format!("{}\n", t.trim_end_matches(is_space)),

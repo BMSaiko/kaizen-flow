@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::sp_state::estado;
 use std::path::PathBuf;
 

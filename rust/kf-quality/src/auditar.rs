@@ -7,50 +7,57 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
 
-fn rx(p: &str) -> Regex {
-    Regex::new(p).unwrap()
-}
-
+#[allow(
+    clippy::unwrap_used,
+    reason = "fancy_regex has no literal check; every caller passes a literal and the tests compile them all"
+)]
 fn fx(p: &str) -> Fancy {
     Fancy::new(p).unwrap()
 }
 
-static SECRET_FILES: LazyLock<Regex> = LazyLock::new(|| {
-    rx(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$")
+static SECRET_FILES: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$")
 });
-static WEB: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte)$"));
-static JSTS: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte)$"));
-static PY: LazyLock<Regex> = LazyLock::new(|| rx(r"\.py$"));
-static RUST: LazyLock<Regex> = LazyLock::new(|| rx(r"\.rs$"));
-static TAURI: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$"));
-static CODIGO: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"\.(py|js|jsx|ts|tsx|mjs|cjs|rs|go|java|c|cpp|h|sh|vue|svelte)$"));
-static UI: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/"));
-static TEXTO_PROSA: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(md|txt|rst)$"));
-static IMPORT: LazyLock<Regex> = LazyLock::new(|| {
-    rx(
-        r#"(^|[^\w])(from|import|require)\s*\(?\s*["']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*"\.\./[\w-]+""#,
+static WEB: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte)$"));
+static JSTS: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte)$"));
+static PY: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\.py$"));
+static RUST: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\.rs$"));
+static TAURI: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$"));
+static CODIGO: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"\.(py|js|jsx|ts|tsx|mjs|cjs|rs|go|java|c|cpp|h|sh|vue|svelte)$")
+});
+static UI: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/")
+});
+static TEXTO_PROSA: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\.(md|txt|rst)$"));
+static IMPORT: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(
+        r#"(^|[^\w])(from|import|require)\s*\(?\s*["']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*"\.\./[\w-]+""#
     )
 });
-static TESTE: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$"));
-static SUPRESSAO: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$"));
+static TESTE: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$")
+});
+static SUPRESSAO: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$")
+});
 const COMPILE_TIME_PATHS: [&str; 3] = [
     "env!(\"CARGO_MANIFEST_DIR\")",
     "include_str!(",
     "include_bytes!(",
 ];
-static SUSPEITA: LazyLock<Regex> = LazyLock::new(|| rx(r"\b(TODO|FIXME|XXX|HACK)\b"));
-static WIKILINK: LazyLock<Regex> = LazyLock::new(|| rx(r"\[\[([^\]\n]+?)\]\]"));
-static CONFLICT: LazyLock<Regex> = LazyLock::new(|| rx(r"^<{7}( |$)"));
-static HUNK: LazyLock<Regex> = LazyLock::new(|| rx(r"\+(\d+)"));
-static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| rx(r"(?s)^---\n(.*?)\n---"));
-static SECTION: LazyLock<Regex> = LazyLock::new(|| rx(r"(?m)^## "));
-static LINHA: LazyLock<Regex> = LazyLock::new(|| rx(r"^\[(bloqueante|menor)\]\s+(\S+)\s+(.*)$"));
-static VERIFICAR: LazyLock<Regex> = LazyLock::new(|| rx(r"\s*\|\s*verificar:\s*(.*)$"));
+static SUSPEITA: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\b(TODO|FIXME|XXX|HACK)\b"));
+static WIKILINK: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\[\[([^\]\n]+?)\]\]"));
+static CONFLICT: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"^<{7}( |$)"));
+static HUNK: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\+(\d+)"));
+static FRONTMATTER: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"(?s)^---\n(.*?)\n---"));
+static SECTION: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"(?m)^## "));
+static LINHA: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"^\[(bloqueante|menor)\]\s+(\S+)\s+(.*)$"));
+static VERIFICAR: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\s*\|\s*verificar:\s*(.*)$"));
 
 #[derive(Clone, Copy)]
 enum Filter {
@@ -940,15 +947,12 @@ pub(crate) fn auditar(
         let Some(texto) = ler(repo, f) else { continue };
         conf.extend(file_checks(f, &p, &texto));
         if p.ends_with(".md") {
-            if existentes.is_none() {
-                existentes = Some(stems(repo)?);
-            }
-            conf.extend(checks_links(
-                f,
-                &texto,
-                linhas.as_ref(),
-                existentes.as_ref().unwrap(),
-            ));
+            let conhecidos = match existentes.take() {
+                Some(conhecidos) => conhecidos,
+                None => stems(repo)?,
+            };
+            conf.extend(checks_links(f, &texto, linhas.as_ref(), &conhecidos));
+            existentes = Some(conhecidos);
         }
         if e_teste(&p) {
             continue;
@@ -1431,15 +1435,12 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
     let Some(achados_path) = a.one("achados").cloned() else {
         return usage_error("the following arguments are required: --achados");
     };
-    let maximo: i64 = match a.one("max").map(|m| m.parse()) {
+    let maximo: i64 = match a.one("max") {
         None => 3,
-        Some(Ok(n)) => n,
-        Some(Err(_)) => {
-            return usage_error(&format!(
-                "argument --max: invalid int value: '{}'",
-                a.one("max").unwrap()
-            ))
-        }
+        Some(raw) => match raw.parse() {
+            Ok(n) => n,
+            Err(_) => return usage_error(&format!("argument --max: invalid int value: '{raw}'")),
+        },
     };
     let criar = a.flags.contains("criar-sps");
     let project = a.one("project").cloned();

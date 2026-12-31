@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_guard::mutate::{apply, enumerate, mutate, parse_escopo, resolve_files, Verdict};
 use kf_sp::sp_gates::RunGate;
 use std::path::Path;

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::kf_errlog::register_at;
 use serde_json::{json, Value};
 use std::path::PathBuf;

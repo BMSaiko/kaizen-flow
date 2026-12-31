@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Porte de `test_kf_metricas_parity.py`: golden `parity-metricas` vs `kf sp-metricas`.
 //! O errlog vai para fora do caso para não sujar o snapshot de ficheiros tocados.
 

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_eval::flow::{accept, grade, load_tasks, run, summarize, violations, Arm, Plan};
 use kf_eval::model::{command_for, parse_answer, Answer, Model};
 use kf_eval::quality;

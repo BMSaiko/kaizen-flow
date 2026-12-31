@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_sp::sp_summary::run;
 use std::path::Path;
 

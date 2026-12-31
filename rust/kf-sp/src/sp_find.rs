@@ -1,5 +1,4 @@
 use crate::sp_list::Sp;
-use regex::Regex;
 use std::path::{Path, PathBuf};
 
 const FRAGMENT_MIN: usize = 6;
@@ -11,8 +10,7 @@ fn file_name(r: &str) -> &str {
 }
 
 fn strip_date(s: &str) -> String {
-    Regex::new(r"-\d{4}-\d{2}-\d{2}$")
-        .expect("valid regex")
+    kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$")
         .replace(s, "")
         .into_owned()
 }
@@ -29,7 +27,7 @@ fn project_ok(sp: &Sp, project: &str) -> bool {
 }
 
 fn fragment<'a>(sps: &[&'a Sp], base: &str) -> Vec<&'a Sp> {
-    let dated = Regex::new(r"\d{4}-\d{2}-\d{2}").expect("valid regex");
+    let dated = kf_core::rx!(r"\d{4}-\d{2}-\d{2}");
     if base.chars().count() < FRAGMENT_MIN || base.contains('/') || dated.is_match(base) {
         return Vec::new();
     }

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime};

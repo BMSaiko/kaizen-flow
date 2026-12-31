@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_orq::sp_move::{advance, close_warnings, move_sp, run, start, Env};
 use std::path::{Path, PathBuf};
 

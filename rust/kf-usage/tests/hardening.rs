@@ -1,3 +1,4 @@
+#![cfg(test)]
 use kf_usage::pricing::Pricing;
 use kf_usage::sources::{num, read_claude};
 use serde_json::{json, Value};

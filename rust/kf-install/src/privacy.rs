@@ -34,23 +34,28 @@ pub struct Hit {
     pub pattern: &'static str,
 }
 
-fn patterns() -> Vec<(&'static str, Regex)> {
-    [
-        ("bruno", r"(?i)bruno"),
-        ("heimdall", r"(?i)heimdall"),
-        ("windows-user-path", r"(?i)C:[\\/]+Users[\\/]"),
-        ("wikilink", r#"\[\[[^\]\[,"]+\]\]"#),
-        ("verbose-guard", r"(?i)verbose-guard"),
-        ("email", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
+fn patterns() -> Vec<(&'static str, &'static Regex)> {
+    vec![
+        ("bruno", kf_core::rx!(r"(?i)bruno")),
+        ("heimdall", kf_core::rx!(r"(?i)heimdall")),
+        ("windows-user-path", kf_core::rx!(r"(?i)C:[\\/]+Users[\\/]")),
+        ("wikilink", kf_core::rx!(r#"\[\[[^\]\[,"]+\]\]"#)),
+        ("verbose-guard", kf_core::rx!(r"(?i)verbose-guard")),
+        (
+            "email",
+            kf_core::rx!(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
+        ),
         (
             "token",
-            r"\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})",
+            kf_core::rx!(
+                r"\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})"
+            ),
         ),
-        ("private-key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        (
+            "private-key",
+            kf_core::rx!(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        ),
     ]
-    .into_iter()
-    .map(|(n, r)| (n, Regex::new(r).expect("static pattern")))
-    .collect()
 }
 
 fn glob_to_regex(pat: &str) -> Option<Regex> {
@@ -147,7 +152,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
 fn scan(
     root: &Path,
     p: &Path,
-    pats: &[(&'static str, Regex)],
+    pats: &[(&'static str, &'static Regex)],
     toml_table: &Regex,
     excludes: &[Regex],
 ) -> Vec<Hit> {
@@ -187,11 +192,11 @@ fn scan(
 
 pub fn audit(root: &Path) -> Vec<Hit> {
     let pats = patterns();
-    let toml_table = Regex::new(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$").expect("static pattern");
+    let toml_table = kf_core::rx!(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$");
     let excludes = load_excludes(root);
     let mut files = Vec::new();
     walk(root, &mut files);
-    map_balanced(&files, |p| scan(root, p, &pats, &toml_table, &excludes))
+    map_balanced(&files, |p| scan(root, p, &pats, toml_table, &excludes))
         .into_iter()
         .flatten()
         .collect()

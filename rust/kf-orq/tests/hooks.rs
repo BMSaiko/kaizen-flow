@@ -1,3 +1,4 @@
+#![cfg(test)]
 #![cfg(unix)]
 
 use kf_orq::hooks::{fire, Bloqueado};

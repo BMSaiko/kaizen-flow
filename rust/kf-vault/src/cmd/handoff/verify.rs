@@ -17,21 +17,24 @@ fn report(problems: Vec<String>) -> Res<()> {
 }
 
 pub(crate) fn v2_problems(body: &str) -> Vec<String> {
-    let required: [(&str, &str); 4] = [
-        ("SP", r"(?im)^\s*[-*]?\s*\**\s*SP\**\s*:\s*\S"),
-        ("Fase", r"(?im)^\s*[-*]?\s*\**\s*Fase\**\s*:\s*\S"),
+    let required: [(&str, &regex::Regex); 4] = [
+        ("SP", kf_core::rx!(r"(?im)^\s*[-*]?\s*\**\s*SP\**\s*:\s*\S")),
+        (
+            "Fase",
+            kf_core::rx!(r"(?im)^\s*[-*]?\s*\**\s*Fase\**\s*:\s*\S"),
+        ),
         (
             "Próximo comando",
-            r"(?im)^\s*[-*]?\s*\**\s*Próximo (?:comando|passo)\**\s*:\s*\S",
+            kf_core::rx!(r"(?im)^\s*[-*]?\s*\**\s*Próximo (?:comando|passo)\**\s*:\s*\S"),
         ),
         (
             "Jobs em fundo",
-            r"(?im)^\s*[-*]?\s*\**\s*Jobs em fundo\**\s*:\s*\S",
+            kf_core::rx!(r"(?im)^\s*[-*]?\s*\**\s*Jobs em fundo\**\s*:\s*\S"),
         ),
     ];
     let mut out = Vec::new();
     for (name, pattern) in required {
-        if !super::rx(pattern).is_match(body) {
+        if !pattern.is_match(body) {
             out.push(format!("handoff v2 sem o campo obrigatório {name}"));
         }
     }

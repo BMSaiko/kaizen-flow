@@ -7,7 +7,6 @@ use kf_sp::sp_gates::{
 use kf_sp::sp_list::Sp;
 use kf_sp::sp_proofs::{preview_package, requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
-use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -31,12 +30,8 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
         .collect()
 }
 
-fn rx(p: &str) -> Regex {
-    Regex::new(p).expect("fixed regex is valid")
-}
-
 fn body(text: &str, title: &str) -> String {
-    rx(&format!(
+    kf_core::rx::built(&format!(
         r"(?ms)^## {}[^\n]*\n(.*?)(?:^## |\z)",
         regex::escape(title)
     ))
@@ -52,17 +47,17 @@ pub fn avisos(text: &str) -> Vec<String> {
             "FALTA: sem '## Prova de done' no SP (registar a prova como cliente final)".to_string(),
         );
     }
-    if !rx(r"(?m)^[ \t]*(?:[-*][ \t]+)?Reflect \S").is_match(&body(text, "Reflect")) {
+    if !kf_core::rx!(r"(?m)^[ \t]*(?:[-*][ \t]+)?Reflect \S").is_match(&body(text, "Reflect")) {
         out.push("FALTA: sem linhas 'Reflect <fase>:' no SP (correr /reflect)".to_string());
     }
     out
 }
 
 pub fn reflect_pendentes(text: &str) -> Vec<String> {
-    let open = rx(r"(?i)por aplicar|por resolver|a aplicar|sem destino|pendente");
-    let line = rx(r"^[ \t]*(?:[-*][ \t]+)?Reflect \S");
-    let done = rx(
-        r"(?i)sem patch|patch aplicado|aplicado já|backlog|changelog|\b\S+\.(?:rs|md|toml|ts|json|sh)\b",
+    let open = kf_core::rx!(r"(?i)por aplicar|por resolver|a aplicar|sem destino|pendente");
+    let line = kf_core::rx!(r"^[ \t]*(?:[-*][ \t]+)?Reflect \S");
+    let done = kf_core::rx!(
+        r"(?i)sem patch|patch aplicado|aplicado já|backlog|changelog|\b\S+\.(?:rs|md|toml|ts|json|sh)\b"
     );
     body(text, "Reflect")
         .lines()
@@ -73,7 +68,7 @@ pub fn reflect_pendentes(text: &str) -> Vec<String> {
 
 pub fn falta_docs(text: &str) -> Vec<String> {
     let proof = body(text, "Prova de done");
-    if let Some(c) = rx(r"(?mi)^Docs:\s*skip\b(.*)$").captures(&proof) {
+    if let Some(c) = kf_core::rx!(r"(?mi)^Docs:\s*skip\b(.*)$").captures(&proof) {
         let reason = c[1].trim_matches(|ch: char| " \t—–-:".contains(ch));
         return if reason.is_empty() {
             vec!["FALTA: 'Docs: skip' sem motivo (escrever 'Docs: skip — <motivo>')".to_string()]
@@ -81,7 +76,7 @@ pub fn falta_docs(text: &str) -> Vec<String> {
             Vec::new()
         };
     }
-    if !body(text, "Docs").trim().is_empty() || rx(r"(?m)^Docs:\s*\S").is_match(&proof) {
+    if !body(text, "Docs").trim().is_empty() || kf_core::rx!(r"(?m)^Docs:\s*\S").is_match(&proof) {
         return Vec::new();
     }
     vec![
@@ -786,7 +781,7 @@ pub fn report_heading(text: &str) -> Option<usize> {
 }
 
 pub fn pr_url(text: &str) -> Option<String> {
-    let re = rx(r"https://github\.com/[^\s)>\]]+/pull/\d+");
+    let re = kf_core::rx!(r"https://github\.com/[^\s)>\]]+/pull/\d+");
     let at = report_heading(text).unwrap_or(0);
     re.find(&text[at..]).map(|m| m.as_str().to_string())
 }

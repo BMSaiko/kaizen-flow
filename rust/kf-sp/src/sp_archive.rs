@@ -58,8 +58,7 @@ pub fn resolve(
         match alvos.len() {
             0 => erros.push(format!("não encontrado: {nome}")),
             1 => {
-                let alvo = alvos.pop().unwrap();
-                if !out.contains(&alvo) {
+                if let Some(alvo) = alvos.pop().filter(|alvo| !out.contains(alvo)) {
                     out.push(alvo);
                 }
             }

@@ -14,12 +14,6 @@ pub(crate) use file::{mark_launched, meta, stamp, write, write_guarded, Guard};
 pub(crate) use launch::clear_command;
 pub use launch::{dry_run, launch, PI_ROLE};
 
-use regex::Regex;
-
-pub(crate) fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("fixed regex is valid")
-}
-
 pub(crate) fn now_epoch() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::path::PathBuf;
 
 fn inherits(manifest: &str) -> bool {

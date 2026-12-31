@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::process::Command;
 
 fn commands() -> Vec<String> {

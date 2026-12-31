@@ -2,7 +2,6 @@ use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::sp_report::git_out;
 use jiff::Timestamp;
-use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::io::Write;
@@ -160,7 +159,9 @@ pub(crate) fn write_checkpoint(
     extra: Option<&Map<String, Value>>,
 ) -> Result<PathBuf, String> {
     let state_path = paths(root, slug).0;
-    std::fs::create_dir_all(state_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(dir) = state_path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let mut data = Map::new();
     data.insert("slug".into(), json!(slug));
     data.insert("fase".into(), json!(phase));
@@ -239,7 +240,9 @@ fn append(
     motivo: Option<&str>,
 ) -> Result<(), String> {
     let journal = paths(root, slug).1;
-    std::fs::create_dir_all(journal.parent().unwrap()).map_err(|e| e.to_string())?;
+    if let Some(dir) = journal.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     repair_tail(&journal)?;
     let mut line = json!({
         "ts": now_iso(),
@@ -373,9 +376,9 @@ pub fn scoped_step<T>(
 pub fn frontmatter_slug(sp_path: &Path) -> Option<String> {
     let bytes = std::fs::read(sp_path).ok()?;
     let text = String::from_utf8_lossy(&bytes);
-    let head = Regex::new(r"(?s)^\x{feff}?---\r?\n(.*?)\r?\n---").unwrap();
+    let head = kf_core::rx!(r"(?s)^\x{feff}?---\r?\n(.*?)\r?\n---");
     let block = head.captures(&text)?.get(1)?.as_str().to_string();
-    let slug = Regex::new(r"(?m)^slug:\s*(\S+)").unwrap();
+    let slug = kf_core::rx!(r"(?m)^slug:\s*(\S+)");
     slug.captures(&block).map(|c| c[1].to_string())
 }
 
@@ -504,9 +507,9 @@ fn state_from_events(events: &[Event], warning: Option<String>, interrupted: boo
 fn frontmatter_phase(sp_path: &Path) -> Option<String> {
     let bytes = std::fs::read(sp_path).ok()?;
     let text = String::from_utf8_lossy(&bytes);
-    let head = Regex::new(r"(?s)^\x{feff}?---\r?\n(.*?)\r?\n---").unwrap();
+    let head = kf_core::rx!(r"(?s)^\x{feff}?---\r?\n(.*?)\r?\n---");
     let block = head.captures(&text)?.get(1)?.as_str().to_string();
-    let phase = Regex::new(r"(?m)^phase:\s*(\S+)").unwrap();
+    let phase = kf_core::rx!(r"(?m)^phase:\s*(\S+)");
     phase.captures(&block).map(|c| c[1].to_string())
 }
 

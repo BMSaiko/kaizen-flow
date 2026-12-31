@@ -1,3 +1,4 @@
+#![cfg(test)]
 use jiff::civil::date;
 use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, find_queue, free_slots, queues, read_queue,
