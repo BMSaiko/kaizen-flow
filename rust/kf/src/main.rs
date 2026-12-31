@@ -520,6 +520,16 @@ fn start_on_step(args: &[String]) {
     }
 }
 
+fn record_gate_proofs(repo: &Path, seal: &str) {
+    let record =
+        |step| phase_proof::record(repo, None, Origin::Checkout, step, "kf gate --full", seal);
+    let warning = record(("fechar", "gates"));
+    eprint!("{warning}");
+    if warning.is_empty() && phase_proof::code_changed(repo) {
+        eprint!("{}", record(("fazer", "da")));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -557,15 +567,5 @@ mod tests {
             assert!(COMMANDS.contains(&x.name), "unknown: {}", x.name);
             assert!(seen.insert(x.name), "duplicate: {}", x.name);
         }
-    }
-}
-
-fn record_gate_proofs(repo: &Path, seal: &str) {
-    let record =
-        |step| phase_proof::record(repo, None, Origin::Checkout, step, "kf gate --full", seal);
-    let warning = record(("fechar", "gates"));
-    eprint!("{warning}");
-    if warning.is_empty() && phase_proof::code_changed(repo) {
-        eprint!("{}", record(("fazer", "da")));
     }
 }
