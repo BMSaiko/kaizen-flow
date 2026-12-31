@@ -926,85 +926,118 @@ pub fn register_reflect_waiver(path: &Path, lines: &[String]) -> std::io::Result
         .write_all(text.as_bytes())
 }
 
-pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
-    let sp = find_sp(slug, o.project.as_deref())?;
-    if sp.status == "Done" {
-        let roots = state_roots(root, &o.commit_dir, slug);
-        let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
-        let mut lines = vec![format!("{slug}: SP já está Done; nada a fechar")];
-        lines.extend(clear_state(slug, &refs));
-        return Ok((0, lines));
+fn still_doing(mut lines: Vec<String>, note: String) -> Result<(), Vec<String>> {
+    lines.push(note);
+    Err(lines)
+}
+
+fn state_lines(root: &Path, commit_dir: &Path, slug: &str) -> Vec<String> {
+    let roots = state_roots(root, commit_dir, slug);
+    let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
+    clear_state(slug, &refs)
+}
+
+fn phase_gate(
+    root: &Path,
+    sp: &Sp,
+    slug: &str,
+    o: &Opts,
+    missing: &[String],
+) -> Result<Result<(), Vec<String>>, String> {
+    if o.sem_fases.is_some() || missing.is_empty() {
+        return Ok(Ok(()));
     }
-    if sp.status != "Doing" {
-        return Err(format!(
-            "SP '{slug}' está em {}, não em Doing; corre kf sp-move {slug} doing",
-            sp.status
-        ));
+    if o.auto_evidencia {
+        let text = read_sp(&sp.path)?;
+        let proven = auto_evidence(root, slug, &text, missing, gh_pr_json, gh_pr_checks);
+        return Ok(match proven {
+            Ok(_) => Ok(()),
+            Err(e) => still_doing(vec![e], format!("{slug}: SP continua em Doing")),
+        });
     }
-    let slug = sp.slug.clone();
-    let falta = missing_phases(root, &o.commit_dir, &slug)?;
-    if o.sem_fases.is_none() {
-        if !falta.is_empty() && o.auto_evidencia {
-            let text = read_sp(&sp.path)?;
-            match auto_evidence(root, &slug, &text, &falta, gh_pr_json, gh_pr_checks) {
-                Ok(_) => {}
-                Err(e) => return Ok((1, vec![e, format!("{slug}: SP continua em Doing")])),
-            }
-        } else if !falta.is_empty() {
-            return Ok((
-                1,
-                vec![
-                    format!("faltam fases: {}", falta.join(", ")),
-                    phase_hints(&o.commit_dir, &slug, &falta),
-                    format!(
-                        "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases \"motivo\")"
-                    ),
-                ],
-            ));
-        }
-    }
+    Ok(Err(vec![
+        format!("faltam fases: {}", missing.join(", ")),
+        phase_hints(&o.commit_dir, slug, missing),
+        format!(
+            "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases \"motivo\")"
+        ),
+    ]))
+}
+
+fn record_gate(sp: &Sp, slug: &str, o: &Opts) -> Result<Result<(), Vec<String>>, String> {
     let early = faltas_texto(&read_sp(&sp.path)?, o.waiver.is_some());
     if !early.is_empty() {
-        let mut lines = early;
-        lines.push(format!(
-            "{slug}: sem prova/reflect/docs/decisões, SP continua em Doing, nada foi executado (registar, ou --sem-prova \"motivo\")"
+        return Ok(still_doing(
+            early,
+            format!(
+                "{slug}: sem prova/reflect/docs/decisões, SP continua em Doing, nada foi executado (registar, ou --sem-prova \"motivo\")"
+            ),
         ));
-        return Ok((1, lines));
     }
-    let pend = reflect_pendentes(&read_sp(&sp.path)?);
-    if !pend.is_empty() {
-        if o.sem_reflect {
-            let _ = register_reflect_waiver(&sp.path, &pend);
-        } else {
-            let mut lines =
-                vec!["Reflect por resolver (patch aplicado, 'sem patch' ou backlog):".to_string()];
-            lines.extend(pend.iter().map(|l| format!("  {l}")));
-            lines.push(format!(
-                "{slug}: SP continua em Doing (resolver as linhas, ou --sem-reflect)"
-            ));
-            return Ok((1, lines));
-        }
+    let pending = reflect_pendentes(&read_sp(&sp.path)?);
+    if pending.is_empty() {
+        return Ok(Ok(()));
     }
+    if o.sem_reflect {
+        let _ = register_reflect_waiver(&sp.path, &pending);
+        return Ok(Ok(()));
+    }
+    let mut lines =
+        vec!["Reflect por resolver (patch aplicado, 'sem patch' ou backlog):".to_string()];
+    lines.extend(pending.iter().map(|l| format!("  {l}")));
+    Ok(still_doing(
+        lines,
+        format!("{slug}: SP continua em Doing (resolver as linhas, ou --sem-reflect)"),
+    ))
+}
+
+fn ship_gate(sp: &Sp, slug: &str, o: &Opts) -> Result<Result<(), Vec<String>>, String> {
+    let kept = || format!("{slug}: SP continua em Doing");
     if o.waiver.is_none() {
-        if let Some(weak) = kf_guard::mutate::weak_marker(&slug) {
-            return Ok((1, vec![weak, format!("{slug}: SP continua em Doing")]));
+        if let Some(weak) = kf_guard::mutate::weak_marker(slug) {
+            return Ok(still_doing(vec![weak], kept()));
         }
     }
     if let Some(b) = ship_blocker(&read_sp(&sp.path)?, &sp.project, gh_pr_json) {
-        return Ok((1, vec![b, format!("{slug}: SP continua em Doing")]));
+        return Ok(still_doing(vec![b], kept()));
     }
     if o.waiver.is_none() {
         let text = read_sp(&sp.path)?;
-        let mut lines = crate::close_proof::blockers(&o.commit_dir, &sp, &text, gh_pr_json);
+        let lines = crate::close_proof::blockers(&o.commit_dir, sp, &text, gh_pr_json);
         if !lines.is_empty() {
-            lines.push(format!("{slug}: SP continua em Doing, nada foi executado"));
-            return Ok((1, lines));
+            return Ok(still_doing(
+                lines,
+                format!("{slug}: SP continua em Doing, nada foi executado"),
+            ));
         }
     }
-    let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
-        Ok(l) => l,
-        Err((rc, l)) => return Ok((rc, l)),
-    };
+    Ok(Ok(()))
+}
+
+fn entry_gates(
+    root: &Path,
+    sp: &Sp,
+    slug: &str,
+    o: &Opts,
+    missing: &[String],
+) -> Result<Result<(), Vec<String>>, String> {
+    if let Err(lines) = phase_gate(root, sp, slug, o, missing)? {
+        return Ok(Err(lines));
+    }
+    if let Err(lines) = record_gate(sp, slug, o)? {
+        return Ok(Err(lines));
+    }
+    ship_gate(sp, slug, o)
+}
+
+fn repo_gates(
+    sp: &Sp,
+    slug: &str,
+    o: &Opts,
+    queued: bool,
+    lines: Vec<String>,
+) -> Result<Vec<String>, Vec<String>> {
+    let mut lines = lines;
     if o.commit {
         let block = out_of_sync(&o.commit_dir, sp.project == KF_PROJECT);
         if !block.is_empty() {
@@ -1012,7 +1045,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             lines.push(format!(
                 "{slug}: kaizen-flow por sincronizar, SP continua em Doing"
             ));
-            return Ok((1, lines));
+            return Err(lines);
         }
     }
     if o.budget {
@@ -1022,55 +1055,94 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             lines.push(format!(
                 "{slug}: orçamento de contexto excedido, SP continua em Doing"
             ));
-            return Ok((1, lines));
+            return Err(lines);
         }
     }
-    let queue = in_queue_at(&slug, &home());
-    if o.next && queue {
+    if o.next && queued {
         lines.push(format!(
             "{slug}: sessão da fila, --next não se aplica (o driver lança o seguinte)"
         ));
-        return Ok((1, lines));
+        return Err(lines);
     }
+    Ok(lines)
+}
+
+fn move_out_of_doing(
+    root: &Path,
+    sp: &Sp,
+    slug: &str,
+    o: &Opts,
+    queued: bool,
+) -> Result<Vec<String>, String> {
     let env = Env {
         root: root.to_path_buf(),
         repo: o.commit_dir.clone(),
     };
-    let proj = Some(sp.project.as_str());
-    if let Some(reason) = o.sem_fases.as_ref().filter(|_| !falta.is_empty()) {
-        register_phase_waiver(&sp.path, reason, &falta).map_err(|e| e.to_string())?;
+    let project = Some(sp.project.as_str());
+    if o.next {
+        return Ok(vec![advance(&env, slug, project)?]);
+    }
+    let mut lines = vec![move_sp(&env, slug, "done", project)?];
+    lines.extend(state_lines(root, &o.commit_dir, slug));
+    let next = next_step(slug, &sp.project, queued);
+    if !next.is_empty() {
+        lines.push(next);
+    }
+    Ok(lines)
+}
+
+fn commit_line(slug: &str, o: &Opts, sp_text: &str) -> Result<String, String> {
+    let linked = worktree_hint(&o.commit_dir, slug, None).is_some();
+    let (paths, foreign) = split_owned(changed_paths(&o.commit_dir), slug, sp_text, linked);
+    if paths.is_empty() && foreign.is_empty() {
+        return Ok("COMMIT: nada para stage (sem alterações ou fora de repo git)".to_string());
+    }
+    if paths.is_empty() {
+        return Ok(format!(
+            "COMMIT: nada do SP para stage; alterados e não citados no SP: {}",
+            foreign.join(", ")
+        ));
+    }
+    let subject = o.msg.clone().unwrap_or_else(|| default_subject(slug));
+    let file =
+        write_commit(&o.commit_dir, slug, &subject, &paths, &foreign).map_err(|e| e.to_string())?;
+    Ok(format!("COMMIT: {}", file.display()))
+}
+
+pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
+    let sp = find_sp(slug, o.project.as_deref())?;
+    if sp.status == "Done" {
+        let mut lines = vec![format!("{slug}: SP já está Done; nada a fechar")];
+        lines.extend(state_lines(root, &o.commit_dir, slug));
+        return Ok((0, lines));
+    }
+    if sp.status != "Doing" {
+        return Err(format!(
+            "SP '{slug}' está em {}, não em Doing; corre kf sp-move {slug} doing",
+            sp.status
+        ));
+    }
+    let slug = sp.slug.clone();
+    let missing = missing_phases(root, &o.commit_dir, &slug)?;
+    if let Err(lines) = entry_gates(root, &sp, &slug, o, &missing)? {
+        return Ok((1, lines));
+    }
+    let verified = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
+        Ok(l) => l,
+        Err((rc, l)) => return Ok((rc, l)),
+    };
+    let queued = in_queue_at(&slug, &home());
+    let mut lines = match repo_gates(&sp, &slug, o, queued, verified) {
+        Ok(l) => l,
+        Err(l) => return Ok((1, l)),
+    };
+    if let Some(reason) = o.sem_fases.as_ref().filter(|_| !missing.is_empty()) {
+        register_phase_waiver(&sp.path, reason, &missing).map_err(|e| e.to_string())?;
     }
     let sp_text = read_sp(&sp.path)?;
-    if o.next {
-        lines.push(advance(&env, &slug, proj)?);
-    } else {
-        lines.push(move_sp(&env, &slug, "done", proj)?);
-        let roots = state_roots(root, &o.commit_dir, &slug);
-        let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
-        lines.extend(clear_state(&slug, &refs));
-    }
-    if !o.next {
-        let n = next_step(&slug, &sp.project, queue);
-        if !n.is_empty() {
-            lines.push(n);
-        }
-    }
+    lines.extend(move_out_of_doing(root, &sp, &slug, o, queued)?);
     if o.commit {
-        let linked = worktree_hint(&o.commit_dir, &slug, None).is_some();
-        let (paths, foreign) = split_owned(changed_paths(&o.commit_dir), &slug, &sp_text, linked);
-        if paths.is_empty() && foreign.is_empty() {
-            lines.push("COMMIT: nada para stage (sem alterações ou fora de repo git)".to_string());
-        } else if paths.is_empty() {
-            lines.push(format!(
-                "COMMIT: nada do SP para stage; alterados e não citados no SP: {}",
-                foreign.join(", ")
-            ));
-        } else {
-            let subject = o.msg.clone().unwrap_or_else(|| default_subject(&slug));
-            let f = write_commit(&o.commit_dir, &slug, &subject, &paths, &foreign)
-                .map_err(|e| e.to_string())?;
-            lines.push(format!("COMMIT: {}", f.display()));
-        }
+        lines.push(commit_line(&slug, o, &sp_text)?);
     }
     let merged_pr = merged_pr_url(&sp_text, gh_pr_json);
     if let Some(h) = worktree_hint(&o.commit_dir, &slug, merged_pr.as_deref()) {
