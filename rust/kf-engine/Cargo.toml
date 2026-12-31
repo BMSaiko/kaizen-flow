@@ -11,3 +11,6 @@ kf-config = { path = "../kf-config" }
 
 [dev-dependencies]
 kf-test = { path = "../kf-test" }
+
+[lints]
+workspace = true

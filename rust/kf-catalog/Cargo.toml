@@ -8,3 +8,6 @@ license.workspace = true
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tempfile = "3"
+
+[lints]
+workspace = true

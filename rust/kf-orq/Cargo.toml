@@ -23,3 +23,6 @@ kf-wt = { path = "../kf-wt" }
 tempfile = "3"
 proptest = "1"
 kf-test = { path = "../kf-test" }
+
+[lints]
+workspace = true

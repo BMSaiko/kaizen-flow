@@ -8,3 +8,6 @@ license.workspace = true
 
 [dev-dependencies]
 kf-test = { path = "../kf-test" }
+
+[lints]
+workspace = true

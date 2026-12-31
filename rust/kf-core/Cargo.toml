@@ -13,5 +13,5 @@ kf-test = { path = "../kf-test" }
 proptest = "1"
 tempfile = "3"
 
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+[lints]
+workspace = true
