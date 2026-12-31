@@ -183,6 +183,7 @@ fn sp_close_guard_lets_the_agent_use_a_waiver() {
     let payload = r#"{"tool_name":"Bash","tool_input":{"command":"kf sp-fechar no-such-slug-zzz --sem-fases why"}}"#;
     let (rc, err) = run_hook(&["sp-close-guard"], &[], payload);
     assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("waiver"), "{err}");
 }
 
 #[test]
