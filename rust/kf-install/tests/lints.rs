@@ -255,3 +255,19 @@ fn real_clippy_fails_on_a_violation_in_either_workspace_member() {
         put(d.path(), &file, GOOD);
     }
 }
+
+#[test]
+fn offer_quotes_the_path_and_a_mistyped_flag_is_rejected() {
+    let d = tempfile::tempdir().unwrap();
+    let repo = d.path().join("it's here");
+    put(&repo, "Cargo.toml", &package("demo"));
+    let out = init(&repo, &[]);
+    let quoted = repo.display().to_string().replace('\'', "'\\''");
+    assert!(
+        out.contains(&format!("`kf init '{quoted}' --lints`")),
+        "{out}"
+    );
+    let (_, err, rc) = kf_install::init::run(&["--lint".to_string()]);
+    assert_eq!(rc, 1);
+    assert!(err.contains("unknown argument: --lint"), "{err}");
+}

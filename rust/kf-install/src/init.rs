@@ -143,6 +143,15 @@ pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
     Ok(out)
 }
 
+fn shell_word(word: &str) -> String {
+    let plain = |c: char| c.is_alphanumeric() || "/._-".contains(c);
+    if word.chars().all(plain) {
+        word.to_string()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    }
+}
+
 pub fn run(args: &[String]) -> Out {
     let mut method = None;
     let mut accept = false;
@@ -162,12 +171,14 @@ pub fn run(args: &[String]) -> Out {
             }
         } else if a == "--lints" {
             accept = true;
+        } else if a.starts_with('-') {
+            return (String::new(), format!("error: unknown argument: {a}\n"), 1);
         } else {
             pos.push(a.clone());
         }
     }
     let command = match pos.first() {
-        Some(repo) => format!("kf init {repo} --lints"),
+        Some(repo) => format!("kf init {} --lints", shell_word(repo)),
         None => "kf init --lints".to_string(),
     };
     let dest = target(pos.first());
