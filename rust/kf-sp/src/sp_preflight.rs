@@ -431,85 +431,155 @@ fn tree_state(
     problems
 }
 
-pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
-    if let Some(slug) = o.slug {
-        if !valid_slug(slug) {
-            return Err(UsageError {
-                message: format!("slug inválido «{slug}»"),
-                ec: "EC-046".into(),
-                why: "o slug é o nome do SP, sem `/`, `\\`, `:` nem espaços".into(),
-                next: "`kaizen preflight <slug>` com o slug do SP (`kf sp-list`)".into(),
+fn check_slug(slug: Option<&str>) -> Result<(), UsageError> {
+    let Some(slug) = slug.filter(|s| !valid_slug(s)) else {
+        return Ok(());
+    };
+    Err(UsageError {
+        message: format!("slug inválido «{slug}»"),
+        ec: "EC-046".into(),
+        why: "o slug é o nome do SP, sem `/`, `\\`, `:` nem espaços".into(),
+        next: "`kaizen preflight <slug>` com o slug do SP (`kf sp-list`)".into(),
+    })
+}
+
+fn repo_top(repo: &Path) -> Result<String, UsageError> {
+    let top = if repo.is_dir() {
+        git_ok(repo, &["rev-parse", "--show-toplevel"])
+    } else {
+        None
+    };
+    top.map(|t| t.trim().to_string()).ok_or_else(|| UsageError {
+        message: format!("{} não é um repositório git", repo.display()),
+        ec: "EC-042".into(),
+        why: "o pré-voo corre dentro de um repositório ou worktree git".into(),
+        next: "correr na pasta do projeto ou passar `--repo <pasta>`".into(),
+    })
+}
+
+struct RepoState {
+    top: String,
+    main_checkout: String,
+    main_branch: Option<String>,
+    worktrees: Vec<Worktree>,
+    current: Worktree,
+}
+
+impl RepoState {
+    fn read(repo: &Path) -> Result<Self, UsageError> {
+        let top = repo_top(repo)?;
+        let wts = worktrees(repo);
+        let main_checkout = wts.first().map_or_else(|| top.clone(), |w| w.path.clone());
+        let main_branch = main_branch(repo, &main_checkout);
+        let current = wts
+            .iter()
+            .find(|w| same(&w.path, &top))
+            .cloned()
+            .unwrap_or_else(|| Worktree {
+                path: top.clone(),
+                branch: git_ok(Path::new(&top), &["rev-parse", "--abbrev-ref", "HEAD"])
+                    .map(|s| s.trim().to_string()),
+                prunable: false,
             });
-        }
+        Ok(Self {
+            top,
+            main_checkout,
+            main_branch,
+            worktrees: wts,
+            current,
+        })
     }
+
+    fn in_main(&self) -> bool {
+        same(&self.top, &self.main_checkout)
+    }
+}
+
+fn main_checkout_off_branch(state: &RepoState, slug: Option<&str>) -> Option<Problem> {
+    if !state.in_main() {
+        return None;
+    }
+    let rp = state.main_branch.as_deref()?;
+    let branch = state.current.branch.as_deref();
+    if branch == Some(rp) || slug.is_some_and(|s| branch_of_sp(s, branch)) {
+        return None;
+    }
+    let main_checkout = &state.main_checkout;
+    Some(
+        Problem::new(
+            "EC-024",
+            "erro",
+            format!(
+                "checkout principal {main_checkout} está em «{}», não em «{rp}»",
+                branch.unwrap_or("HEAD destacado")
+            ),
+            "o checkout principal fica no ramo principal; o trabalho faz-se numa worktree",
+            format!("git -C \"{main_checkout}\" checkout {rp}"),
+        )
+        .with_fix(
+            ["git", "-C", main_checkout, "checkout", rp]
+                .map(String::from)
+                .to_vec(),
+        ),
+    )
+}
+
+fn orphan_problems(o: &Options, target: &Worktree) -> Vec<Problem> {
+    if o.ignore_orphan {
+        return Vec::new();
+    }
+    crate::sp_resume::candidates(Path::new(&target.path))
+        .into_iter()
+        .filter(|orphan| o.slug.is_none_or(|s| s == orphan))
+        .map(|orphan| {
+            Problem::new(
+                "EC-021",
+                "aviso",
+                format!("SP {orphan} ficou a meio sem dono vivo (órfão)"),
+                "o painel que o corria fechou ou morreu",
+                format!("kaizen resume {orphan}"),
+            )
+        })
+        .collect()
+}
+
+fn prunable_problem(repo: &Path, worktree: &Worktree) -> Problem {
+    Problem::new(
+        "EC-043",
+        "aviso",
+        format!("worktree registada sem pasta: {}", worktree.path),
+        "a pasta foi apagada sem `git worktree prune`",
+        format!(
+            "git -C \"{}\" worktree prune  (corrigível com --fix)",
+            repo.display()
+        ),
+    )
+    .with_fix(
+        ["git", "-C", &repo.to_string_lossy(), "worktree", "prune"]
+            .map(String::from)
+            .to_vec(),
+    )
+}
+
+pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
+    check_slug(o.slug)?;
     let mut problems = tool_problems(o.which);
     if problems.iter().any(|p| p.what.contains("git")) {
         return Ok(problems);
     }
-    let top = if o.repo.is_dir() {
-        git_ok(o.repo, &["rev-parse", "--show-toplevel"])
-    } else {
-        None
-    };
-    let Some(top) = top.map(|t| t.trim().to_string()) else {
-        return Err(UsageError {
-            message: format!("{} não é um repositório git", o.repo.display()),
-            ec: "EC-042".into(),
-            why: "o pré-voo corre dentro de um repositório ou worktree git".into(),
-            next: "correr na pasta do projeto ou passar `--repo <pasta>`".into(),
-        });
-    };
-    let wts = worktrees(o.repo);
-    let main_checkout = wts.first().map_or_else(|| top.clone(), |w| w.path.clone());
-    let main_branch = main_branch(o.repo, &main_checkout);
-    let current = wts
-        .iter()
-        .find(|w| same(&w.path, &top))
-        .cloned()
-        .unwrap_or_else(|| Worktree {
-            path: top.clone(),
-            branch: git_ok(Path::new(&top), &["rev-parse", "--abbrev-ref", "HEAD"])
-                .map(|s| s.trim().to_string()),
-            prunable: false,
-        });
-    let in_main = same(&top, &main_checkout);
-    let mut target = Some(current.clone());
-    if in_main {
-        if let Some(rp) = main_branch.as_deref() {
-            let on_sp = o
-                .slug
-                .is_some_and(|s| branch_of_sp(s, current.branch.as_deref()));
-            if current.branch.as_deref() != Some(rp) && !on_sp {
-                problems.push(
-                    Problem::new(
-                        "EC-024",
-                        "erro",
-                        format!(
-                            "checkout principal {main_checkout} está em «{}», não em «{rp}»",
-                            current.branch.as_deref().unwrap_or("HEAD destacado")
-                        ),
-                        "o checkout principal fica no ramo principal; o trabalho faz-se numa worktree",
-                        format!("git -C \"{main_checkout}\" checkout {rp}"),
-                    )
-                    .with_fix(
-                        ["git", "-C", &main_checkout, "checkout", rp]
-                            .map(String::from)
-                            .to_vec(),
-                    ),
-                );
-            }
-        }
-    }
+    let state = RepoState::read(o.repo)?;
+    problems.extend(main_checkout_off_branch(&state, o.slug));
+    let mut target = Some(state.current.clone());
     if let Some(slug) = o.slug {
         let (found, new_target) = sp_problems(&SpContext {
             slug,
             branch: o.branch,
             repo: o.repo,
-            top: &top,
-            main_checkout: &main_checkout,
-            current: &current,
-            worktrees: &wts,
-            in_main,
+            top: &state.top,
+            main_checkout: &state.main_checkout,
+            current: &state.current,
+            worktrees: &state.worktrees,
+            in_main: state.in_main(),
         });
         problems.extend(found);
         target = new_target;
@@ -518,48 +588,18 @@ pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
         problems.extend(tree_state(
             &target.path,
             target.branch.as_deref(),
-            main_branch.as_deref(),
+            state.main_branch.as_deref(),
             o.slug,
         ));
-        let orphans = if o.ignore_orphan {
-            Vec::new()
-        } else {
-            crate::sp_resume::candidates(Path::new(&target.path))
-        };
-        for orphan in orphans {
-            if o.slug.is_some_and(|s| s != orphan) {
-                continue;
-            }
-            problems.push(Problem::new(
-                "EC-021",
-                "aviso",
-                format!("SP {orphan} ficou a meio sem dono vivo (órfão)"),
-                "o painel que o corria fechou ou morreu",
-                format!("kaizen resume {orphan}"),
-            ));
-        }
+        problems.extend(orphan_problems(o, &target));
     }
-    for w in &wts {
-        if w.prunable {
-            problems.push(
-                Problem::new(
-                    "EC-043",
-                    "aviso",
-                    format!("worktree registada sem pasta: {}", w.path),
-                    "a pasta foi apagada sem `git worktree prune`",
-                    format!(
-                        "git -C \"{}\" worktree prune  (corrigível com --fix)",
-                        o.repo.display()
-                    ),
-                )
-                .with_fix(
-                    ["git", "-C", &o.repo.to_string_lossy(), "worktree", "prune"]
-                        .map(String::from)
-                        .to_vec(),
-                ),
-            );
-        }
-    }
+    problems.extend(
+        state
+            .worktrees
+            .iter()
+            .filter(|w| w.prunable)
+            .map(|w| prunable_problem(o.repo, w)),
+    );
     Ok(problems)
 }
 
@@ -887,6 +927,19 @@ mod tests {
 
     fn ecs(p: &[Problem]) -> Vec<&str> {
         p.iter().map(|p| p.ec.as_str()).collect()
+    }
+
+    #[test]
+    fn early_exits_keep_codes_without_reading_the_repo() {
+        let e = env("early");
+        let missing = e.root.join("absent");
+        let found = diag_with(&missing, None, false, &all_tools).unwrap_err();
+        assert_eq!(found.ec, "EC-042");
+        let bad = diag_with(&missing, Some("a/b"), false, &all_tools).unwrap_err();
+        assert_eq!(bad.ec, "EC-046");
+        let no_git = |name: &str| name != "git";
+        let only_tools = diag_with(&missing, None, false, &no_git).unwrap();
+        assert_eq!(ecs(&only_tools), ["EC-045"]);
     }
 
     #[test]
