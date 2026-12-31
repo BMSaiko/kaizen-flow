@@ -1,7 +1,7 @@
 {
   "docs": { "nivel": "padrao" },
   "todoLimit": { "default": 40, "kaizen-flow": 75 },
-  "test": { "cmd": "cargo test --manifest-path rust/Cargo.toml" },
+  "test": { "cmd": "cargo nextest run --manifest-path rust/Cargo.toml" },
   "desenvolvimento": {
     "metodo": "worktree-pr",
     "ramo_principal": "main",
@@ -20,7 +20,7 @@
   "gate": {
     "full": [
       "cargo fmt --manifest-path rust/Cargo.toml -- --check",
-      "cargo test --manifest-path rust/Cargo.toml",
+      "cargo nextest run --manifest-path rust/Cargo.toml",
       "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings",
       "cargo run -q --manifest-path rust/Cargo.toml -p kf -- privacy-audit .",
       "cargo run -q --manifest-path rust/Cargo.toml -p kf -- neutralidade",

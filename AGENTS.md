@@ -20,5 +20,5 @@
 - Tests depend on no local machine file or shared environment variable.
 
 ## Commands
-- Gates: `cargo fmt --manifest-path rust/Cargo.toml -- --check`, `cargo test --manifest-path rust/Cargo.toml`, `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`.
+- Gates: `cargo fmt --manifest-path rust/Cargo.toml -- --check`, `cargo nextest run --manifest-path rust/Cargo.toml`, `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`.
 - Docs standard: `kf docs-check`.

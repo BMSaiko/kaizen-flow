@@ -3,7 +3,7 @@
 Thanks for helping. The rules are short:
 
 - Rust only; no heavy dependencies, no telemetry.
-- Run the tests before opening a PR: `cargo test --manifest-path rust/Cargo.toml`.
+- Run the tests before opening a PR: `cargo nextest run --manifest-path rust/Cargo.toml`.
 - Run `kf privacy-audit .` — it must report nothing. The public repo must not contain personal names, local paths or private notes.
 - Never commit transcripts, secrets or `.env` files. Usage reports hold metrics only, never conversation content.
 - Every `kf` subcommand must answer `--help` and `-h` (rc 0, no side effects): add an entry to `rust/kf/src/help.rs` with every new command; `cargo test -p kf` fails otherwise.
@@ -15,7 +15,7 @@ Thanks for helping. The rules are short:
 git clone https://github.com/BMSaiko/kaizen-flow.git
 cd kaizen-flow
 cargo build --manifest-path rust/Cargo.toml
-cargo test --manifest-path rust/Cargo.toml
+cargo nextest run --manifest-path rust/Cargo.toml
 rust/target/debug/kf privacy-audit .
 ```
 
@@ -44,7 +44,7 @@ Personal values never live in `core/`: `kf init`/`doctor` fill the `{{userName}}
 ### Maintainer flow
 
 1. Edit the piece in `core/` (skills, commands, scripts).
-2. `cargo test` and `kf privacy-audit .`.
+2. `cargo nextest run` and `kf privacy-audit .`.
 3. `git pull` in `~/.kaizen-flow` after merging.
 4. Write a `COMMIT_*.md` and wait for the maintainer's confirmation before committing. Nothing here commits or pushes on its own; push only on explicit request.
 

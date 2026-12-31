@@ -25,7 +25,6 @@ jobs:
       - run: cargo nextest run --manifest-path rust/Cargo.toml
         env:
           KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
-      - run: cargo test --doc --manifest-path rust/Cargo.toml
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15

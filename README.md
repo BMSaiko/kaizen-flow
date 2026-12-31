@@ -135,7 +135,7 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 | [Terminal panes](docs/term.md) | herdr panes |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
 | [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/verify`, `/auditar`, `/kf-ship` and the michi cycle |
-| [Tests](docs/testes.md) | `cargo test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
+| [Tests](docs/testes.md) | `cargo nextest run`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
 | [Usage and cost](docs/usage-and-cost.md) | transcripts read, prices file, reports |
 | [Config](docs/config.md) | `kaizen.config.json`, `kaizen-hooks.json` and project folders |
 | [Handoff](docs/handoff.md) | fresh-context handoff, parallel panes, backends, CLI vs desktop app |
@@ -157,4 +157,4 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 
 ## Contributing and license
 
-Contributions are welcome: read [CONTRIBUTING](CONTRIBUTING.md) first (tests with `cargo test`, `kf privacy-audit` clean, conventional commits). Released under the MIT license, see [LICENSE](LICENSE). `core/` is the source of truth for skills, commands and scripts: edit them here (the maintainer installs them from a clone, symlinked into `~/.claude` and `~/.pi`).
+Contributions are welcome: read [CONTRIBUTING](CONTRIBUTING.md) first (tests with `cargo nextest run`, `kf privacy-audit` clean, conventional commits). Released under the MIT license, see [LICENSE](LICENSE). `core/` is the source of truth for skills, commands and scripts: edit them here (the maintainer installs them from a clone, symlinked into `~/.claude` and `~/.pi`).

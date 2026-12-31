@@ -1,6 +1,6 @@
 # Testes
 
-`cargo test --manifest-path rust/Cargo.toml` corre os testes Rust, que cobrem todo o código do `kf`.
+`cargo nextest run --manifest-path rust/Cargo.toml` corre os testes Rust, que cobrem todo o código do `kf`.
 
 Os textos das skills são verificados em `rust/kf-quality/tests/skill_texts.rs`.
 
@@ -28,7 +28,7 @@ O `ci.yml` corre em cada PR e em push para `main`, só em Linux:
 
 | Job | O que corre |
 |---|---|
-| `tests` | `cargo nextest run` (testes em paralelo) e `cargo test --doc` |
+| `tests` | `cargo nextest run` (testes em paralelo) |
 | `checks` | `fmt`, `clippy --all-targets`, `neutralidade`, `privacy-audit`, smoke, `kf quality`, `kf 1000x` e `ship-proof`, todos com o `kf` de desenvolvimento |
 
 Só o `release.yml` compila em release. Antes de publicar, corre `cargo test` pelo workflow reutilizável `test.yml`. A cache do Rust só é gravada no `main`.
@@ -65,7 +65,7 @@ O `main` é protegido por um ruleset do GitHub que exige os checks `tests` e `ch
 ## Correr localmente
 
 ```
-cargo test --manifest-path rust/Cargo.toml   # testes Rust
+cargo nextest run --manifest-path rust/Cargo.toml   # testes Rust
 kf privacy-audit .                # padrões proibidos
 cargo test --manifest-path rust/Cargo.toml -p kf-sp --test sp_gates   # só a fase de testes
 ```

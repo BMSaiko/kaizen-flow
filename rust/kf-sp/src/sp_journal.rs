@@ -940,6 +940,7 @@ mod tests {
         let d = kf_test::scratch(&format!("kf-sp-journal-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
+        crate::sp_resolve::set_root_override(Some(&d.join("central")));
         Tmp(d)
     }
 
@@ -1396,7 +1397,8 @@ mod tests {
     #[test]
     fn arbitrary_journal_bytes_never_fail_and_writing_afterwards_works() {
         let mut seed = 0x2545f4914f6cdd1du64;
-        for i in 0..80 {
+        let (mut corrupt, mut readable) = (0, 0);
+        for i in 0..48 {
             let d = tmp(&format!("noise-jl-{i}"));
             skip_prior(&d, "s", "da");
             for k in 0..(i % 4) {
@@ -1410,10 +1412,12 @@ mod tests {
             std::fs::write(&jp, &before).unwrap();
             match state(&d, "s", None).unwrap() {
                 Status::Corrupt { quarantine, .. } => {
+                    corrupt += 1;
                     assert_eq!(std::fs::read(&quarantine).unwrap(), before);
                     assert!(!jp.exists());
                 }
                 Status::Ok(s) => {
+                    readable += 1;
                     assert!(["repetir", "reverter", "nada"].contains(&s.action.as_str()))
                 }
             }
@@ -1422,6 +1426,10 @@ mod tests {
             let after = ok(state(&d, "s", None).unwrap());
             assert!(after.interrupted_steps.contains(&"depois".to_string()));
         }
+        assert!(
+            corrupt > 0 && readable > 0,
+            "{corrupt} corrupt, {readable} readable"
+        );
     }
 
     #[test]

@@ -279,6 +279,16 @@ mod tests {
     }
 
     #[test]
+    fn a_nextest_gate_is_proven_by_a_nextest_step_alone() {
+        let alone = "- run: cargo nextest run --manifest-path rust/Cargo.toml\n";
+        assert!(only_gate(
+            alone,
+            "cargo nextest run --manifest-path rust/Cargo.toml"
+        ));
+        assert!(!only_gate(alone, "cargo nextest run -p other"));
+    }
+
+    #[test]
     fn nextest_needs_doctests_to_prove_cargo_test() {
         let both = "- run: cargo nextest run --manifest-path rust/Cargo.toml\n- run: cargo test --doc --manifest-path rust/Cargo.toml\n";
         assert!(only_gate(
