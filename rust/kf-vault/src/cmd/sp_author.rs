@@ -96,7 +96,6 @@ fn linha(texto: &str) -> String {
     texto.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn avisar(
     slug: &str,
     backend: &dyn Backend,

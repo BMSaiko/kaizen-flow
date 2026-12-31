@@ -146,7 +146,6 @@ pub fn register(script: &str, message: &str, rc: Option<i32>, args: &[String]) -
     register_at(&log_path(), script, message, rc, args, None, None)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn register_at(
     path: &std::path::Path,
     script: &str,

@@ -250,7 +250,6 @@ fn commit_notes(repo: &Path, today: &str) -> R<String> {
     Ok(stdout.trim().to_string())
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_hook(
     repo: &Path,
     stamp: &Path,
