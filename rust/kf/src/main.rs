@@ -514,6 +514,22 @@ fn audit_note(args: &[String]) -> String {
     )
 }
 
+fn start_on_step(args: &[String]) {
+    if args.first().is_none_or(|a| a != "passo") {
+        return;
+    }
+    let Some(slug) = args
+        .iter()
+        .position(|a| a == "--slug")
+        .and_then(|i| args.get(i + 1))
+    else {
+        return;
+    };
+    if let Err(reason) = kf_orq::sp_move::start_approved(slug, None) {
+        eprintln!("warning: {slug} not moved to Doing: {reason}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,21 +567,5 @@ mod tests {
             assert!(COMMANDS.contains(&x.name), "unknown: {}", x.name);
             assert!(seen.insert(x.name), "duplicate: {}", x.name);
         }
-    }
-}
-
-fn start_on_step(args: &[String]) {
-    if args.first().is_none_or(|a| a != "passo") {
-        return;
-    }
-    let Some(slug) = args
-        .iter()
-        .position(|a| a == "--slug")
-        .and_then(|i| args.get(i + 1))
-    else {
-        return;
-    };
-    if let Err(reason) = kf_orq::sp_move::start_approved(slug, None) {
-        eprintln!("warning: {slug} not moved to Doing: {reason}");
     }
 }
