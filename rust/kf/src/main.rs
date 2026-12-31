@@ -108,7 +108,10 @@ fn run_sp(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
         Some("sp-prova") => emit(kf_sp::sp_proof::run(&args[1..])),
         Some("sp-report") => emit(kf_sp::sp_report::run(&args[1..])),
         Some("sp-estado") => emit(kf_sp::sp_state::run(&args[1..])),
-        Some("sp-journal") => emit(kf_sp::sp_journal::run(&args[1..])),
+        Some("sp-journal") => {
+            start_on_step(&args[1..]);
+            emit(kf_sp::sp_journal::run(&args[1..]))
+        }
         Some("next") => emit(kf_orq::next::run(&args[1..])),
         Some("fase-check") => emit(kf_sp::phases::run(&args[1..])),
         Some("sp-tempos") => emit(kf_sp::sp_timings::run(&args[1..])),
@@ -548,5 +551,21 @@ mod tests {
             assert!(COMMANDS.contains(&x.name), "unknown: {}", x.name);
             assert!(seen.insert(x.name), "duplicate: {}", x.name);
         }
+    }
+}
+
+fn start_on_step(args: &[String]) {
+    if args.first().map(String::as_str) != Some("passo") {
+        return;
+    }
+    let Some(slug) = args
+        .iter()
+        .position(|a| a == "--slug")
+        .and_then(|i| args.get(i + 1))
+    else {
+        return;
+    };
+    if let Err(reason) = kf_orq::sp_move::start_approved(slug, None) {
+        eprintln!("warning: {slug} not moved to Doing: {reason}");
     }
 }

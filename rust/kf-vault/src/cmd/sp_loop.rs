@@ -702,36 +702,12 @@ fn start_sp(sps: &[Sp], slug: &str) {
     let Some(sp) = sps.iter().find(|s| s.slug == slug && s.status == "TODO") else {
         return;
     };
-    let central = kf_sp::sp_resolve::central_sps();
-    let Some(path) = central
-        .iter()
-        .find(|s| s.slug == sp.slug && s.project == sp.project)
-        .map(|s| &s.path)
-    else {
-        eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
-        return;
-    };
-    let pending = fs::read_to_string(path)
-        .ok()
-        .and_then(|t| kf_sp::frontmatter::parse(&t).ok())
-        .is_none_or(|fm| {
-            kf_sp::sp_approval::pending(fm.texto("date"), fm.texto("aprovado"), fm.texto("origem"))
-        });
-    if pending {
-        eprintln!(
-            "warning: {slug} not moved to Doing: not approved (kf sp-aprovar {slug} --verificar)"
-        );
-        return;
-    }
-    let args = [slug, "--start", "--project", &sp.project].map(String::from);
-    let (output, error, rc) = kf_orq::sp_move::run(&args);
-    if rc != 0 {
-        let reason = if error.trim().is_empty() {
-            output
-        } else {
-            error
-        };
-        eprintln!("warning: {slug} not moved to Doing: {}", reason.trim());
+    match kf_orq::sp_move::start_approved(slug, Some(&sp.project)) {
+        Ok(true) => {}
+        Ok(false) => {
+            eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
+        }
+        Err(reason) => eprintln!("warning: {slug} not moved to Doing: {reason}"),
     }
 }
 
