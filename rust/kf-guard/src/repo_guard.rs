@@ -168,15 +168,11 @@ const WRAPPERS: [&str; 10] = [
 ];
 
 fn assign_re() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(?s)^([A-Za-z_][A-Za-z0-9_]*)=(.*)$").unwrap())
+    kf_core::rx!(r"(?s)^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 }
 
 fn var_re() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))").unwrap()
-    })
+    kf_core::rx!(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 }
 
 pub fn program(toks: &[String]) -> Option<Program> {
@@ -793,14 +789,10 @@ pub fn slug_of(file: &str) -> String {
         Some(i) if i > 0 || base.starts_with('.') => &base[..i],
         _ => base,
     };
-    static D: OnceLock<Regex> = OnceLock::new();
-    let stem = D
-        .get_or_init(|| Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap())
+    let stem = kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$")
         .replace(stem, "")
         .into_owned();
-    static K: OnceLock<Regex> = OnceLock::new();
-    let kebab = K
-        .get_or_init(|| Regex::new(r"[^A-Za-z0-9]+").unwrap())
+    let kebab = kf_core::rx!(r"[^A-Za-z0-9]+")
         .replace_all(&stem, "-")
         .trim_matches('-')
         .to_lowercase();

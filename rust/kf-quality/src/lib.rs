@@ -5,7 +5,6 @@ pub mod pyjson;
 pub mod quality;
 pub mod rust_migration;
 pub mod ship_tests_guard;
-use regex::Regex;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
@@ -60,7 +59,7 @@ pub(crate) fn contar_ruff(saida: &str, repo: &str) -> Result<Contagens, String> 
 }
 
 pub(crate) fn contar_mypy(saida: &str) -> Contagens {
-    let re = Regex::new(r"^(?P<f>[^:\n]+):\d+(?::\d+)?: error: ").unwrap();
+    let re = kf_core::rx!(r"^(?P<f>[^:\n]+):\d+(?::\d+)?: error: ");
     let mut out = Contagens::new();
     for l in saida.lines() {
         if let Some(m) = re.captures(l) {
@@ -89,7 +88,7 @@ pub(crate) fn contar_eslint(saida: &str, repo: &str) -> Result<Contagens, String
 }
 
 pub(crate) fn contar_tsc(saida: &str) -> Contagens {
-    let re = Regex::new(r"^(?P<f>[^(\n]+)\(\d+,\d+\): error TS\d+").unwrap();
+    let re = kf_core::rx!(r"^(?P<f>[^(\n]+)\(\d+,\d+\): error TS\d+");
     let mut out = Contagens::new();
     for l in saida.lines() {
         if let Some(m) = re.captures(l) {

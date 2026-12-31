@@ -6,7 +6,6 @@ use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{is_space, splitlines, strip};
 use crate::schema::{extra, sections};
 use crate::sp_list::{collect, Sp};
-use regex::Regex;
 use std::path::Path;
 
 const LARGURA: usize = 100;
@@ -38,9 +37,7 @@ fn file_name(r: &str) -> &str {
 }
 
 fn tem_data(s: &str) -> bool {
-    Regex::new(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-        .expect("regex fixa válida")
-        .is_match(s)
+    kf_core::rx!(r"[0-9]{4}-[0-9]{2}-[0-9]{2}").is_match(s)
 }
 
 /// `sp_list.normalize_ref`: slug, nome de ficheiro (com `.md` e/ou data) ou fragmento único.
@@ -50,8 +47,7 @@ pub fn normalize_ref(sps: &[Sp], r: &str) -> String {
     }
     let nome = file_name(r);
     let base = nome.strip_suffix(".md").unwrap_or(nome);
-    let sem_data = Regex::new(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-        .expect("regex fixa válida")
+    let sem_data = kf_core::rx!(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$")
         .replace(base, "")
         .into_owned();
     for cand in [base, sem_data.as_str()] {

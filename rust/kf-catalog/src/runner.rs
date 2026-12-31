@@ -28,8 +28,8 @@ fn tail<T>(v: &[T], k: usize) -> &[T] {
 type CaseKey = (Vec<String>, String);
 
 fn parse_junit(xml: &str) -> HashMap<CaseKey, bool> {
-    let open = Regex::new(r#"<testcase\b((?:[^>"]|"[^"]*")*?)(/?)>"#).unwrap();
-    let attr = Regex::new(r#"(\w+)="([^"]*)""#).unwrap();
+    let open = kf_core::rx!(r#"<testcase\b((?:[^>"]|"[^"]*")*?)(/?)>"#);
+    let attr = kf_core::rx!(r#"(\w+)="([^"]*)""#);
     let mut cases: HashMap<CaseKey, bool> = HashMap::new();
     for m in open.captures_iter(xml) {
         let mut classname = String::new();
@@ -174,10 +174,7 @@ fn run_rs(reference: &str, root: &Path) -> bool {
         return false;
     };
     let stdout = String::from_utf8_lossy(&out.stdout);
-    out.status.success()
-        && Regex::new(r"test result: ok\. 1 passed")
-            .unwrap()
-            .is_match(&stdout)
+    out.status.success() && kf_core::rx!(r"test result: ok\. 1 passed").is_match(&stdout)
 }
 
 pub fn run_tests(refs: &[String], root: &Path) -> HashMap<String, bool> {

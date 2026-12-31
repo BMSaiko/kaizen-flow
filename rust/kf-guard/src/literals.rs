@@ -1,6 +1,5 @@
 use regex::Regex;
 use std::borrow::Cow;
-use std::sync::OnceLock;
 
 const SHELLS: [&str; 7] = ["sh", "bash", "zsh", "dash", "ksh", "fish", "eval"];
 
@@ -11,11 +10,7 @@ fn runs_nested_shell(command: &str) -> bool {
 }
 
 fn arithmetic() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(r"^\$\(\(\s*\(?\s*\$?\w+\s*\)?(\s*[-+*/%]\s*\(?\s*\$?\w+\s*\)?)*\s*\)\)")
-            .unwrap()
-    })
+    kf_core::rx!(r"^\$\(\(\s*\(?\s*\$?\w+\s*\)?(\s*[-+*/%]\s*\(?\s*\$?\w+\s*\)?)*\s*\)\)")
 }
 
 pub(crate) fn blank(command: &str) -> Cow<'_, str> {

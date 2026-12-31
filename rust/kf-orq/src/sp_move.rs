@@ -5,7 +5,6 @@ use kf_sp::chaining::{child_rank, civil_de_dias, listed_children, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, Sp};
 use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
-use regex::Regex;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,10 +16,6 @@ type Res<T> = Result<T, String>;
 pub struct Env {
     pub root: PathBuf,
     pub repo: PathBuf,
-}
-
-fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("fixed regex is valid")
 }
 
 fn dest_folder(dest: &str) -> Option<&'static str> {
@@ -72,7 +67,7 @@ pub(crate) fn current_agent(cwd: &Path) -> Option<String> {
 }
 
 fn claim_path(cwd: &Path, slug: &str) -> Res<PathBuf> {
-    if !rx(r"^[A-Za-z0-9][A-Za-z0-9._-]*$").is_match(slug) {
+    if !kf_core::rx!(r"^[A-Za-z0-9][A-Za-z0-9._-]*$").is_match(slug) {
         return Err(format!("slug inválido '{slug}'"));
     }
     let dir = common_dir(cwd)
@@ -539,7 +534,7 @@ pub fn close_warnings(slug: &str, project: &str) -> Vec<String> {
         return Vec::new();
     };
     let head = text.split("\n---").next().unwrap_or("");
-    let block = rx(r"(?m)^gates:\s*$").is_match(head);
+    let block = kf_core::rx!(r"(?m)^gates:\s*$").is_match(head);
     let inline = frontmatter_lines(&text).iter().any(|l| {
         l.strip_prefix("gates:")
             .is_some_and(|r| !r.trim().is_empty())
@@ -548,7 +543,7 @@ pub fn close_warnings(slug: &str, project: &str) -> Vec<String> {
     if !block && !inline {
         missing.push("`gates:` executáveis no frontmatter");
     }
-    if !rx(r"(?m)^## Decisões\s*$").is_match(&text) {
+    if !kf_core::rx!(r"(?m)^## Decisões\s*$").is_match(&text) {
         missing.push("`## Decisões` (o grill registado)");
     }
     missing

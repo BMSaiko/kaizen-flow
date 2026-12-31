@@ -4,7 +4,6 @@ use jiff::Timestamp;
 use regex::Regex;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
 pub const MAX_BYTES: u64 = 1024 * 1024;
 pub const MAX_MSG: usize = 500;
@@ -12,41 +11,27 @@ pub const MAX_ARG: usize = 200;
 pub const REDACTED: &str = "***";
 
 fn secret_name() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| {
-        Regex::new(r"(?i)(token|secret|passw|pwd|api[-_]?key|auth|credential|cookie|private)")
-            .unwrap()
-    })
+    kf_core::rx!(r"(?i)(token|secret|passw|pwd|api[-_]?key|auth|credential|cookie|private)")
 }
 
 fn secret_value() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| {
-        Regex::new(
-            r"sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[abp]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
-        )
-        .unwrap()
-    })
+    kf_core::rx!(
+        r"sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[abp]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    )
 }
 
 fn credential_name() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"(?i)(token|secret|passw|api[-_]?key|auth)").unwrap())
+    kf_core::rx!(r"(?i)(token|secret|passw|api[-_]?key|auth)")
 }
 
 fn assignment() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"\b([A-Za-z0-9_]+)=\S+").unwrap())
+    kf_core::rx!(r"\b([A-Za-z0-9_]+)=\S+")
 }
 
 fn sensitive_file() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| {
-        Regex::new(
-            r"(?i)(^|[\\/])(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$",
-        )
-        .unwrap()
-    })
+    kf_core::rx!(
+        r"(?i)(^|[\\/])(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$"
+    )
 }
 
 pub fn log_path() -> PathBuf {

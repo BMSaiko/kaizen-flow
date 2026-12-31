@@ -8,6 +8,7 @@ license.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
+kf-core = { path = "../kf-core" }
 
 [dev-dependencies]
 tempfile = "3"

@@ -18,7 +18,6 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
 
 const LEITORES: [&str; 16] = [
     "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd",
@@ -26,13 +25,7 @@ const LEITORES: [&str; 16] = [
 ];
 
 fn segredos() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(
-            r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)\n?\z",
-        )
-        .unwrap()
-    })
+    kf_core::rx!(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)\n?\z")
 }
 
 pub(crate) fn e_segredo(caminho: &str) -> bool {

@@ -7,50 +7,53 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
 
-fn rx(p: &str) -> Regex {
-    Regex::new(p).unwrap()
-}
-
 fn fx(p: &str) -> Fancy {
     Fancy::new(p).unwrap()
 }
 
-static SECRET_FILES: LazyLock<Regex> = LazyLock::new(|| {
-    rx(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$")
+static SECRET_FILES: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$")
 });
-static WEB: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte)$"));
-static JSTS: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte)$"));
-static PY: LazyLock<Regex> = LazyLock::new(|| rx(r"\.py$"));
-static RUST: LazyLock<Regex> = LazyLock::new(|| rx(r"\.rs$"));
-static TAURI: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$"));
-static CODIGO: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"\.(py|js|jsx|ts|tsx|mjs|cjs|rs|go|java|c|cpp|h|sh|vue|svelte)$"));
-static UI: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/"));
-static TEXTO_PROSA: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(md|txt|rst)$"));
-static IMPORT: LazyLock<Regex> = LazyLock::new(|| {
-    rx(
-        r#"(^|[^\w])(from|import|require)\s*\(?\s*["']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*"\.\./[\w-]+""#,
+static WEB: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte)$"));
+static JSTS: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte)$"));
+static PY: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\.py$"));
+static RUST: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\.rs$"));
+static TAURI: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$"));
+static CODIGO: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"\.(py|js|jsx|ts|tsx|mjs|cjs|rs|go|java|c|cpp|h|sh|vue|svelte)$")
+});
+static UI: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/")
+});
+static TEXTO_PROSA: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\.(md|txt|rst)$"));
+static IMPORT: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(
+        r#"(^|[^\w])(from|import|require)\s*\(?\s*["']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*"\.\./[\w-]+""#
     )
 });
-static TESTE: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$"));
-static SUPRESSAO: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$"));
+static TESTE: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$")
+});
+static SUPRESSAO: LazyLock<&Regex> = LazyLock::new(|| {
+    kf_core::rx!(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$")
+});
 const COMPILE_TIME_PATHS: [&str; 3] = [
     "env!(\"CARGO_MANIFEST_DIR\")",
     "include_str!(",
     "include_bytes!(",
 ];
-static SUSPEITA: LazyLock<Regex> = LazyLock::new(|| rx(r"\b(TODO|FIXME|XXX|HACK)\b"));
-static WIKILINK: LazyLock<Regex> = LazyLock::new(|| rx(r"\[\[([^\]\n]+?)\]\]"));
-static CONFLICT: LazyLock<Regex> = LazyLock::new(|| rx(r"^<{7}( |$)"));
-static HUNK: LazyLock<Regex> = LazyLock::new(|| rx(r"\+(\d+)"));
-static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| rx(r"(?s)^---\n(.*?)\n---"));
-static SECTION: LazyLock<Regex> = LazyLock::new(|| rx(r"(?m)^## "));
-static LINHA: LazyLock<Regex> = LazyLock::new(|| rx(r"^\[(bloqueante|menor)\]\s+(\S+)\s+(.*)$"));
-static VERIFICAR: LazyLock<Regex> = LazyLock::new(|| rx(r"\s*\|\s*verificar:\s*(.*)$"));
+static SUSPEITA: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\b(TODO|FIXME|XXX|HACK)\b"));
+static WIKILINK: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\[\[([^\]\n]+?)\]\]"));
+static CONFLICT: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"^<{7}( |$)"));
+static HUNK: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\+(\d+)"));
+static FRONTMATTER: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"(?s)^---\n(.*?)\n---"));
+static SECTION: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"(?m)^## "));
+static LINHA: LazyLock<&Regex> =
+    LazyLock::new(|| kf_core::rx!(r"^\[(bloqueante|menor)\]\s+(\S+)\s+(.*)$"));
+static VERIFICAR: LazyLock<&Regex> = LazyLock::new(|| kf_core::rx!(r"\s*\|\s*verificar:\s*(.*)$"));
 
 #[derive(Clone, Copy)]
 enum Filter {

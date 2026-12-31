@@ -21,14 +21,14 @@ fn re(p: &str) -> Regex {
 
 /// Fases `### N. título` dentro de `## Phases`: `(número, corpo)`.
 fn fases(texto: &str) -> Vec<(i64, String)> {
-    let Some(cab) = re(r"(?m)^## Phases\s*$").find(texto) else {
+    let Some(cab) = kf_core::rx!(r"(?m)^## Phases\s*$").find(texto) else {
         return Vec::new();
     };
-    let fim = re(r"(?m)^## ")
+    let fim = kf_core::rx!(r"(?m)^## ")
         .find_at(texto, cab.end())
         .map_or(texto.len(), |m| m.start());
     let corpo = &texto[cab.end()..fim];
-    let cabs: Vec<(i64, usize, usize)> = re(r"(?m)^### (\d+)\.[^\n]*\n")
+    let cabs: Vec<(i64, usize, usize)> = kf_core::rx!(r"(?m)^### (\d+)\.[^\n]*\n")
         .captures_iter(corpo)
         .map(|c| {
             let m = c.get(0).expect("match");
@@ -58,7 +58,7 @@ fn cmd(valor: &str) -> String {
 }
 
 fn errors_frontmatter(texto: &str) -> Vec<String> {
-    let Some(fm) = re(r"(?s)\A---\n(.*?)\n---\n").captures(texto) else {
+    let Some(fm) = kf_core::rx!(r"(?s)\A---\n(.*?)\n---\n").captures(texto) else {
         return vec!["frontmatter em falta".to_string()];
     };
     FM_KEYS
@@ -105,9 +105,9 @@ pub fn validate(texto: &str) -> Vec<String> {
 }
 
 pub(crate) fn cutouts_body(texto: &str) -> Option<&str> {
-    let inicio = re(r"(?m)^## Cortes\s*$").find(texto)?;
+    let inicio = kf_core::rx!(r"(?m)^## Cortes\s*$").find(texto)?;
     let resto = &texto[inicio.end()..];
-    Some(match re(r"(?m)^## ").find(resto) {
+    Some(match kf_core::rx!(r"(?m)^## ").find(resto) {
         Some(m) => &resto[..m.start()],
         None => resto,
     })
@@ -137,7 +137,7 @@ pub fn avisos(texto: &str) -> Vec<String> {
     if fs.is_empty() {
         return Vec::new();
     }
-    let caminho = re(r"[\w.\-]+/[\w./\-]*");
+    let caminho = kf_core::rx!(r"[\w.\-]+/[\w./\-]*");
     let codigo = fs.iter().any(|(_, corpo)| {
         let scope = campo(corpo, "Scope").unwrap_or_default();
         caminho
@@ -147,7 +147,7 @@ pub fn avisos(texto: &str) -> Vec<String> {
     if !codigo {
         return Vec::new();
     }
-    let titulo = re(r"(?m)^### 1\.([^\n]*)\n")
+    let titulo = kf_core::rx!(r"(?m)^### 1\.([^\n]*)\n")
         .captures(texto)
         .map_or(String::new(), |c| c[1].to_string());
     let fase1 = format!("{titulo}{}", fs[0].1).to_lowercase();

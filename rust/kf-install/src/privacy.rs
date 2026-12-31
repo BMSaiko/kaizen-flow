@@ -187,11 +187,11 @@ fn scan(
 
 pub fn audit(root: &Path) -> Vec<Hit> {
     let pats = patterns();
-    let toml_table = Regex::new(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$").expect("static pattern");
+    let toml_table = kf_core::rx!(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$");
     let excludes = load_excludes(root);
     let mut files = Vec::new();
     walk(root, &mut files);
-    map_balanced(&files, |p| scan(root, p, &pats, &toml_table, &excludes))
+    map_balanced(&files, |p| scan(root, p, &pats, toml_table, &excludes))
         .into_iter()
         .flatten()
         .collect()

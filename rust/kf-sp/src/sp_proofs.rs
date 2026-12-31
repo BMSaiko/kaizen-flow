@@ -8,7 +8,6 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 
 pub const CAMPOS: [&str; 10] = [
     "objetivo",
@@ -50,16 +49,8 @@ pub struct GateRes {
     pub tail: String,
 }
 
-fn rx(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
-    cell.get_or_init(|| Regex::new(pat).unwrap())
-}
-
 fn dangerous_rx() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    rx(
-        &R,
-        r"(?i)git\s+(reset|push\s+.*(--force|-f\b))|--force|--hard",
-    )
+    kf_core::rx!(r"(?i)git\s+(reset|push\s+.*(--force|-f\b))|--force|--hard")
 }
 
 pub fn clean(text: &str) -> String {
@@ -100,7 +91,7 @@ fn section_raw(text: &str, title: &str) -> String {
     let Some(found) = head.find(text) else {
         return String::new();
     };
-    let next = Regex::new(r"(?m)^##\s").unwrap();
+    let next = kf_core::rx!(r"(?m)^##\s");
     let end = next
         .find_at(text, found.end())
         .map_or(text.len(), |m| m.start());
@@ -118,8 +109,7 @@ fn section(text: &str, titles: &[&str]) -> String {
 }
 
 fn useful_lines(text: &str, n: usize) -> Vec<String> {
-    static R: OnceLock<Regex> = OnceLock::new();
-    let bullet = rx(&R, r"^\s*[-*\d.]+\s+");
+    let bullet = kf_core::rx!(r"^\s*[-*\d.]+\s+");
     splitlines(text)
         .into_iter()
         .filter(|l| !strip(l).is_empty() && !l.starts_with('#'))
@@ -129,14 +119,10 @@ fn useful_lines(text: &str, n: usize) -> Vec<String> {
 }
 
 pub fn criteria(text: &str) -> (Vec<String>, Vec<String>) {
-    static ITEM: OnceLock<Regex> = OnceLock::new();
-    static DONE: OnceLock<Regex> = OnceLock::new();
-    static STRIP_DONE: OnceLock<Regex> = OnceLock::new();
-    static STRIP_TODO: OnceLock<Regex> = OnceLock::new();
-    let item = rx(&ITEM, r"^\s*(?:\d+\.|-)\s+(.*)$");
-    let done = rx(&DONE, r"^\[[xX]\]|^✓");
-    let strip_done = rx(&STRIP_DONE, r"^(\[[xX]\]|✓)\s*");
-    let strip_todo = rx(&STRIP_TODO, r"^\[ \]\s*");
+    let item = kf_core::rx!(r"^\s*(?:\d+\.|-)\s+(.*)$");
+    let done = kf_core::rx!(r"^\[[xX]\]|^✓");
+    let strip_done = kf_core::rx!(r"^(\[[xX]\]|✓)\s*");
+    let strip_todo = kf_core::rx!(r"^\[ \]\s*");
     let (mut met, mut pending) = (Vec::new(), Vec::new());
     for l in splitlines(&section(text, &["4. Success", "Success"])) {
         let Some(m) = item.captures(l) else {
@@ -239,10 +225,8 @@ fn touches_ui(files: &Value) -> bool {
 }
 
 fn mermaid_of(text: &str) -> String {
-    static HEAD: OnceLock<Regex> = OnceLock::new();
-    static BLOCK: OnceLock<Regex> = OnceLock::new();
-    let head = rx(&HEAD, r"(?m)^##\s");
-    let block = rx(&BLOCK, r"(?ms)^```mermaid[ \t]*\n(.*?)^```");
+    let head = kf_core::rx!(r"(?m)^##\s");
+    let block = kf_core::rx!(r"(?ms)^```mermaid[ \t]*\n(.*?)^```");
     head.split(text)
         .filter(|s| s.starts_with("Prova"))
         .find_map(|s| block.captures(s))
@@ -491,8 +475,7 @@ pub(crate) fn assemble(
     }
     let mut exp = useful_lines(&section(&text, &["Como experimentar", "Experimentar"]), 3);
     if exp.is_empty() {
-        static R: OnceLock<Regex> = OnceLock::new();
-        let cmd = rx(&R, r"cmd:\s*(.+)");
+        let cmd = kf_core::rx!(r"cmd:\s*(.+)");
         exp = match cmd.captures(&frontmatter_block(&text)) {
             Some(c) => vec![clean(strip(&c[1]))],
             None => vec!["ver `## Prova de done` no SP".to_string()],

@@ -1,6 +1,5 @@
 use kf_sp::pytext::repr_laxo;
 use kf_sp::sp_state::progress_field;
-use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -26,10 +25,6 @@ Em aberto: <decisões ou gates por correr>
 ";
 
 type Res<T> = Result<T, String>;
-
-fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("fixed regex is valid")
-}
 
 fn content(body: &str) -> Vec<&str> {
     body.lines()
@@ -83,8 +78,8 @@ pub fn problems(body: &str) -> Vec<String> {
     }
     let mut out = Vec::new();
     let lines = content(body);
-    let section = rx(
-        r"(?i)^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)",
+    let section = kf_core::rx!(
+        r"(?i)^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)"
     );
     if let Some(dup) = lines.iter().find(|l| section.is_match(l)) {
         out.push(format!(
@@ -92,8 +87,8 @@ pub fn problems(body: &str) -> Vec<String> {
             repr_laxo(dup.trim())
         ));
     }
-    let closed = rx(
-        r"(?i)^\s*(?:#{1,6}\s+|[-*]\s+)?\**(feito|estado|último passo|ficheiros tocados|gates por correr|decisões)\**\s*(?::|$)",
+    let closed = kf_core::rx!(
+        r"(?i)^\s*(?:#{1,6}\s+|[-*]\s+)?\**(feito|estado|último passo|ficheiros tocados|gates por correr|decisões)\**\s*(?::|$)"
     );
     if let Some(l) = lines.iter().find(|l| closed.is_match(l)) {
         out.push(format!(
@@ -201,7 +196,7 @@ fn read_items(body: &str) -> Vec<String> {
 
 pub fn current_paths(body: &str, bases: &[PathBuf]) -> String {
     let home = std::env::var("HOME").unwrap_or_default();
-    let target = rx(r"^(.*?)(?::\d+(?:-\d+)?)?$");
+    let target = kf_core::rx!(r"^(.*?)(?::\d+(?:-\d+)?)?$");
     let mut out = body.to_string();
     for item in read_items(body) {
         let Some(c) = target.captures(&item) else {
@@ -225,7 +220,7 @@ pub fn check_read(body: &str, bases: &[PathBuf]) -> Res<()> {
 pub fn read_problems(body: &str, bases: &[PathBuf]) -> Vec<String> {
     let mut out = Vec::new();
     let home = std::env::var("HOME").unwrap_or_default();
-    let target = rx(r"^(.*?)(?::(\d+)(?:-(\d+))?)?$");
+    let target = kf_core::rx!(r"^(.*?)(?::(\d+)(?:-(\d+))?)?$");
     for item in read_items(body) {
         let Some(c) = target.captures(&item) else {
             continue;
@@ -270,7 +265,8 @@ pub fn toplevel(path: &Path) -> Option<PathBuf> {
 pub fn roots(body: &str, cwd: &Path) -> Vec<PathBuf> {
     let home = std::env::var("HOME").unwrap_or_default();
     let mut out: Vec<PathBuf> = Vec::new();
-    for c in rx(r#"(?:^|[\s`"'(,])((?:~/|/)[^\s`"'),:]+)"#).captures_iter(&content(body).join("\n"))
+    for c in kf_core::rx!(r#"(?:^|[\s`"'(,])((?:~/|/)[^\s`"'),:]+)"#)
+        .captures_iter(&content(body).join("\n"))
     {
         let path = match c[1].strip_prefix("~/") {
             Some(rest) => Path::new(&home).join(rest),
@@ -289,7 +285,9 @@ pub fn roots(body: &str, cwd: &Path) -> Vec<PathBuf> {
 }
 
 pub fn sp_worktree(sp_text: &str, slug: &str, cwd: &Path) -> Option<PathBuf> {
-    let undated = rx(r"-\d{4}-\d{2}-\d{2}$").replace(slug, "").into_owned();
+    let undated = kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$")
+        .replace(slug, "")
+        .into_owned();
     let mut repos: Vec<PathBuf> = kf_sp::sp_report::parse_gate_specs(sp_text)
         .iter()
         .map(|g| PathBuf::from(&g.cwd))

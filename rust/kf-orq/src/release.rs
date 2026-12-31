@@ -30,8 +30,8 @@ impl From<String> for Falha {
     }
 }
 
-fn tipo_re() -> Regex {
-    Regex::new(r"^(\w+)(\([^)]*\))?(!)?:\s*(.+)$").unwrap()
+fn tipo_re() -> &'static Regex {
+    kf_core::rx!(r"^(\w+)(\([^)]*\))?(!)?:\s*(.+)$")
 }
 
 fn seccao(tipo: &str) -> Option<&'static str> {

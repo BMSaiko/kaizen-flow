@@ -1,5 +1,4 @@
 use jiff::Timestamp;
-use regex::Regex;
 use std::fs;
 use std::path::Path;
 
@@ -14,7 +13,7 @@ pub fn pending(date: &str, approved: &str, origin: &str) -> bool {
 }
 
 pub fn eight_sections(text: &str) -> bool {
-    let re = Regex::new(r"(?m)^## (\d)\.").expect("valid regex");
+    let re = kf_core::rx!(r"(?m)^## (\d)\.");
     let marks: Vec<(usize, usize, String)> = re
         .captures_iter(text)
         .map(|c| {

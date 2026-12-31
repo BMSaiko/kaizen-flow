@@ -2,7 +2,6 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 use std::time::Duration;
 
 pub const SEND_DELAY: f64 = 5.0;
@@ -303,8 +302,7 @@ pub(crate) fn pane_agent(env: &HashMap<String, String>) -> &'static str {
 }
 
 fn placeholder() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r#"^Try "[^"]*"$"#).unwrap())
+    kf_core::rx!(r#"^Try "[^"]*"$"#)
 }
 
 fn prompt_lines(screen: &str) -> Vec<&str> {
@@ -337,13 +335,11 @@ pub(crate) fn text_arrived(screen: &str, text: &str) -> bool {
 }
 
 fn dim_span() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(?m)\x1b\[2m.*?(?:\x1b\[0m|\x1b\[22m|$)").unwrap())
+    kf_core::rx!(r"(?m)\x1b\[2m.*?(?:\x1b\[0m|\x1b\[22m|$)")
 }
 
 fn ansi() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"\x1b\[[0-9;:?]*[A-Za-z]").unwrap())
+    kf_core::rx!(r"\x1b\[[0-9;:?]*[A-Za-z]")
 }
 
 pub(crate) fn strip_ghost(text: &str) -> String {

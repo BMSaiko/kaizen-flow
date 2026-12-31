@@ -20,7 +20,7 @@ fn is_attachment(stem: &str) -> bool {
 }
 
 fn ends_with_date(slug: &str) -> bool {
-    Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap().is_match(slug)
+    kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$").is_match(slug)
 }
 
 fn read_lf(path: &Path) -> Option<String> {

@@ -7,7 +7,6 @@ use crate::pytext::{splitlines, strip};
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -29,8 +28,7 @@ fn campo(fm: &serde_json::Map<String, serde_json::Value>, chave: &str) -> String
 }
 
 fn stem_slug(stem: &str) -> String {
-    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap())
+    kf_core::rx!(r"-\d{4}-\d{2}-\d{2}$")
         .replace(stem, "")
         .to_string()
 }
@@ -111,8 +109,7 @@ pub fn linha(
         ),
         None => "n/d".to_string(),
     };
-    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"(?im)^\s*[-*|].*\breflect\b").unwrap());
+    let re = kf_core::rx!(r"(?im)^\s*[-*|].*\breflect\b");
     let reflects = re.find_iter(&texto).count();
     let gates = match fm
         .get("gates_tentativas")
