@@ -393,9 +393,9 @@ pub fn git_command() -> Command {
     let mut command = Command::new("git");
     command
         .env("GIT_AUTHOR_NAME", "kf-test")
-        .env("GIT_AUTHOR_EMAIL", "kf-test@example.invalid")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
         .env("GIT_COMMITTER_NAME", "kf-test")
-        .env("GIT_COMMITTER_EMAIL", "kf-test@example.invalid");
+        .env("GIT_COMMITTER_EMAIL", "t@t");
     command
 }
 
