@@ -648,6 +648,7 @@ mod tests {
         let d = kf_test::scratch(&format!("kf-sp-resume-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
+        crate::sp_resolve::set_root_override(Some(&d.join("central")));
         d
     }
 
@@ -1090,20 +1091,24 @@ mod tests {
     #[test]
     fn resume_decision_is_fast() {
         let d = tmp("perf");
-        for i in 0..200 {
-            steps(
-                &d,
-                SLUG,
-                &[
-                    ("da", &format!("p{i}"), "inicio"),
-                    ("da", &format!("p{i}"), "fim"),
-                ],
-            );
-        }
+        steps(&d, SLUG, &[("da", "p0", "inicio"), ("da", "p0", "fim")]);
+        let lines: String = (1..200)
+            .flat_map(|i| ["inicio", "fim"].map(|event| (i, event)))
+            .map(|(i, event)| {
+                format!(
+                    "{{\"fase\": \"da\", \"passo\": \"p{i}\", \"evento\": \"{event}\", \"idempotente\": true}}\n"
+                )
+            })
+            .collect();
+        let journal = crate::sp_journal::paths(&d, SLUG).1;
+        let mut body = std::fs::read_to_string(&journal).unwrap();
+        body.push_str(&lines);
+        std::fs::write(&journal, body).unwrap();
         let started = std::time::Instant::now();
-        resume_point(&d, SLUG);
+        let point = resume_point(&d, SLUG);
         candidates(&d);
         assert!(started.elapsed().as_secs_f64() < 2.0);
+        assert_eq!(point.last_end, Some(("da".to_string(), "p199".to_string())));
     }
 
     #[test]
