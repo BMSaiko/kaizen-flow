@@ -237,17 +237,27 @@ pub fn free_slots(root_arg: Option<&Path>) -> usize {
     MAX_PARALLEL.saturating_sub(active_count(&root(root_arg)))
 }
 
-#[allow(clippy::too_many_arguments)]
+pub struct Change<'a> {
+    pub state: &'a str,
+    pub msg: Option<&'a str>,
+    pub now: Option<DateTime>,
+    pub force_done: bool,
+    pub fields: &'a Fields,
+}
+
 pub fn transition(
     slug: &str,
-    state: &str,
-    msg: Option<&str>,
+    change: &Change,
     queue: Option<&str>,
     root_arg: Option<&Path>,
-    now: Option<DateTime>,
-    force_done: bool,
-    fields: &Fields,
 ) -> Result<Map<String, Value>, StateError> {
+    let Change {
+        state,
+        msg,
+        now,
+        force_done,
+        fields,
+    } = *change;
     check_slug(slug)?;
     if !STATES.contains(&state) {
         return Err(StateError::new(format!(
@@ -331,7 +341,18 @@ pub fn claim_slot(
     now: Option<DateTime>,
     fields: &Fields,
 ) -> Result<bool, StateError> {
-    match transition(slug, "a-correr", None, queue, root_arg, now, false, fields) {
+    match transition(
+        slug,
+        &Change {
+            state: "a-correr",
+            msg: None,
+            now,
+            force_done: false,
+            fields,
+        },
+        queue,
+        root_arg,
+    ) {
         Ok(_) => Ok(true),
         Err(e) if e.no_slot => Ok(false),
         Err(e) => Err(e),

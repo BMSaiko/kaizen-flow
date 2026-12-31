@@ -15,7 +15,10 @@ pub struct Program {
     pub off: usize,
 }
 
-#[allow(unused_assignments)]
+#[expect(
+    unused_assignments,
+    reason = "the token macros reset their state on the final flush"
+)]
 pub fn tokenize(cmd: &str) -> Vec<Cmd> {
     let c: Vec<char> = cmd.chars().collect();
     let n = c.len();

@@ -110,13 +110,15 @@ pub fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
                 let slug = sp.get("slug").and_then(Value::as_str).unwrap_or_default();
                 if pe::transition(
                     slug,
-                    "falhou",
-                    Some("painel morto: o painel fechou-se sem fechar o estado"),
+                    &pe::Change {
+                        state: "falhou",
+                        msg: Some("painel morto: o painel fechou-se sem fechar o estado"),
+                        now: None,
+                        force_done: false,
+                        fields: &vec![],
+                    },
                     Some(fila),
                     root,
-                    None,
-                    false,
-                    &vec![],
                 )
                 .is_ok()
                 {
@@ -152,8 +154,19 @@ pub fn launch(req: &Request, backend: &dyn Backend, io: &mut dyn Io) -> Result<L
         _ => &[],
     };
     for state in reopen {
-        pe::transition(&k, state, None, Some(&q), req.root, None, false, &vec![])
-            .map_err(|e| e.msg)?;
+        pe::transition(
+            &k,
+            &pe::Change {
+                state,
+                msg: None,
+                now: None,
+                force_done: false,
+                fields: &vec![],
+            },
+            Some(&q),
+            req.root,
+        )
+        .map_err(|e| e.msg)?;
     }
     let claim: Fields = vec![("modelo".into(), Some(model.clone()))];
     let mut claimed = pe::claim_slot(&k, Some(&q), req.root, None, &claim).map_err(|e| e.msg)?;
@@ -194,13 +207,15 @@ pub fn launch(req: &Request, backend: &dyn Backend, io: &mut dyn Io) -> Result<L
             let msg = format!("erro a lançar {k}: {e}");
             let _ = pe::transition(
                 &k,
-                "falhou",
-                Some(&msg),
+                &pe::Change {
+                    state: "falhou",
+                    msg: Some(&msg),
+                    now: None,
+                    force_done: false,
+                    fields: &vec![],
+                },
                 Some(&q),
                 req.root,
-                None,
-                false,
-                &vec![],
             );
             if let Some(p) = &pane {
                 let _ = backend.close(p);

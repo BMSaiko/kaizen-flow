@@ -379,13 +379,15 @@ fn lancar_reabre_um_painel_ja_terminado() {
     let fila = kf_vault::cmd::pane_launch::queue(Some(&e.root())).unwrap();
     pe::transition(
         k,
-        "done",
-        None,
+        &pe::Change {
+            state: "done",
+            msg: None,
+            now: None,
+            force_done: false,
+            fields: &vec![],
+        },
         Some(&fila),
         Some(&e.root()),
-        None,
-        false,
-        &vec![],
     )
     .unwrap();
     let res = lancar(&e, &b, Some((None, None)));
@@ -789,13 +791,15 @@ fn lote_um_de_cada_vez_e_espera_pelo_fim() {
                 if st["estado"] == "a-correr" {
                     let _ = pe::transition(
                         k,
-                        "done",
-                        None,
+                        &pe::Change {
+                            state: "done",
+                            msg: None,
+                            now: None,
+                            force_done: false,
+                            fields: &vec![],
+                        },
                         Some(&q),
                         Some(&root),
-                        None,
-                        false,
-                        &vec![],
                     );
                 }
             }
@@ -920,24 +924,28 @@ fn lote_sem_vaga_volta_a_tentar_ate_lancar() {
             primeira = false;
             let _ = pe::transition(
                 "s0",
-                "done",
-                None,
+                &pe::Change {
+                    state: "done",
+                    msg: None,
+                    now: None,
+                    force_done: false,
+                    fields: &vec![],
+                },
                 Some(&q_outra),
                 Some(&root),
-                None,
-                false,
-                &vec![],
             );
         } else {
             let _ = pe::transition(
                 "sp-autor-a-2026",
-                "done",
-                None,
+                &pe::Change {
+                    state: "done",
+                    msg: None,
+                    now: None,
+                    force_done: false,
+                    fields: &vec![],
+                },
                 Some(&q),
                 Some(&root),
-                None,
-                false,
-                &vec![],
             );
         }
     };

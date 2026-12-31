@@ -603,13 +603,15 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         let slug = a.posicionais.first().map_or("", String::as_str);
         return match pe::transition(
             slug,
-            new_state.unwrap_or(""),
-            a.get("msg"),
+            &pe::Change {
+                state: new_state.unwrap_or(""),
+                msg: a.get("msg"),
+                now: None,
+                force_done: false,
+                fields: &Default::default(),
+            },
             a.get("fila"),
             root.as_deref(),
-            None,
-            false,
-            &Default::default(),
         ) {
             Ok(sp) => (
                 format!(
