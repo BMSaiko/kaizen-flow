@@ -251,3 +251,36 @@ tests/python/test_reflect_routing.py
 # codex support removed: only its tests were dropped
 rust/kf-usage/tests/hardening.rs = 14
 rust/kf-usage/tests/usage.rs = 24
+# local git test helpers replaced by kf_test::git, which holds their assert (SP kaizen-flow-git-unico-2026-12-31)
+rust/kf-guard/tests/gate_docs.rs = 14
+rust/kf-guard/tests/gate_env.rs = 1
+rust/kf-guard/tests/gate_skills_mirror.rs = 10
+rust/kf-guard/tests/mutate.rs = 16
+rust/kf-guard/tests/next_command.rs = 33
+rust/kf-guard/tests/push_guard.rs = 70
+rust/kf-orq/tests/release_golden.rs = 4
+rust/kf-orq/tests/sp_close.rs = 187
+rust/kf-orq/tests/sp_move_start_rollback.rs = 22
+rust/kf-orq/tests/sp_move_start_untracked.rs = 5
+rust/kf-projdocs/tests/drift_sim.rs = 15
+rust/kf-quality/tests/auditar_golden.rs = 10
+rust/kf-quality/tests/auditar_noise.rs = 8
+rust/kf-sp/tests/sp_central_vs_worktree.rs = 11
+rust/kf-sp/tests/sp_report_gates.rs = 1
+rust/kf-sp/tests/sp_resolve_worktree.rs = 2
+rust/kf-vault/tests/root_worktree.rs = 20
+rust/kf/tests/leave_master_guard.rs = 3
+rust/kf/tests/null_harness.rs = 9
+rust/kf/tests/phase_proofs.rs = 98
+rust/kf/tests/sb_worktree_resolve.rs = 25
+rust/kf/tests/secret_scan_cli.rs = 7
+rust/kf/tests/sp_approve_untracked.rs = 6
+rust/kf/tests/sp_approve_verify_worktree.rs = 4
+rust/kf/tests/sp_close_worktree.rs = 1
+rust/kf/tests/sp_gates_worktree.rs = 2
+rust/kf/tests/sp_journal_auto.rs = 19
+rust/kf/tests/sp_journal_root.rs = 22
+rust/kf/tests/sp_move_agent.rs = 28
+rust/kf/tests/sp_new_cli.rs = 68
+rust/kf/tests/sp_worktree_visibility.rs = 11
+rust/kf/tests/state_change_guard.rs = 4
