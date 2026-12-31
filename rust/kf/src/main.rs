@@ -278,17 +278,7 @@ fn run_guard(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
             if rc == 0 {
                 if let Some(seal) = out.lines().rev().find(|l| l.starts_with("selo ")) {
                     let repo = flag_value(args, "--repo").unwrap_or(".");
-                    eprint!(
-                        "{}",
-                        phase_proof::record(
-                            Path::new(repo),
-                            None,
-                            Origin::Checkout,
-                            ("fechar", "gates"),
-                            "kf gate --full",
-                            seal,
-                        )
-                    );
+                    record_gate_proofs(Path::new(repo), seal);
                 }
             }
             ExitCode::from(rc as u8)
@@ -567,5 +557,15 @@ mod tests {
             assert!(COMMANDS.contains(&x.name), "unknown: {}", x.name);
             assert!(seen.insert(x.name), "duplicate: {}", x.name);
         }
+    }
+}
+
+fn record_gate_proofs(repo: &Path, seal: &str) {
+    let record =
+        |step| phase_proof::record(repo, None, Origin::Checkout, step, "kf gate --full", seal);
+    let warning = record(("fechar", "gates"));
+    eprint!("{warning}");
+    if warning.is_empty() && phase_proof::code_changed(repo) {
+        eprint!("{}", record(("fazer", "da")));
     }
 }
