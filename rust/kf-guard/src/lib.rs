@@ -588,10 +588,7 @@ fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Optio
             continue;
         }
         if publishes_message(&seg) && kf_core::attribution::found_in(command) {
-            return block(
-                "agent-attribution",
-                "agent attribution (Claude-Session, Co-Authored-By, Generated with) is forbidden in commits and PRs: remove the line",
-            );
+            return block("agent-attribution", kf_core::attribution::REASON);
         }
         if let Some(found) = segmento(&seg, dir.as_deref(), &vars, ci) {
             return Some(found);
