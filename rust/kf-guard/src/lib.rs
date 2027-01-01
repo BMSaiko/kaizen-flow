@@ -566,6 +566,22 @@ pub fn avaliar(
     evaluate_in(tool, input, repo, repo, ci).map(|b| b.reason)
 }
 
+fn publishes_message(s: &[String]) -> bool {
+    let has = |word: &str| s.iter().skip(1).any(|a| a == word);
+    match nome_base(&s[0]) {
+        "git" => has("commit"),
+        "gh" => has("pr") && (has("create") || has("edit") || has("merge")),
+        _ => false,
+    }
+}
+
+fn attribution(command: &str) -> bool {
+    kf_core::rx!(
+        r#"(?im)(^|["'])[ \t]*(claude-session|co-authored-by)[ \t]*:|generated with \[?claude"#
+    )
+    .is_match(command)
+}
+
 fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Option<Block> {
     let mut dir = Some(cwd.to_string());
     let mut vars: HashMap<String, String> = HashMap::new();
@@ -577,6 +593,12 @@ fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Optio
         }
         if push_guard::record_assignments(&seg, &mut vars) {
             continue;
+        }
+        if publishes_message(&seg) && attribution(command) {
+            return block(
+                "agent-attribution",
+                "agent attribution (Claude-Session, Co-Authored-By, Generated with) is forbidden in commits and PRs: remove the line",
+            );
         }
         if let Some(found) = segmento(&seg, dir.as_deref(), &vars, ci) {
             return Some(found);

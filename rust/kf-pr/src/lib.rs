@@ -347,7 +347,7 @@ pub fn corpo(
     } else {
         format!("{}\n\n{visuais}", tpl.trim_end_matches(is_space))
     };
-    let atrib = kf_core::rx!(r"(?im)^.*(co-authored-by|generated with).*\n?");
+    let atrib = kf_core::rx!(r"(?im)^.*(co-authored-by|claude-session|generated with).*\n?");
     let t = atrib.replace_all(&tpl, "");
     Ok((
         format!("{}\n", t.trim_end_matches(is_space)),
