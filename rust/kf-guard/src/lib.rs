@@ -575,13 +575,6 @@ fn publishes_message(s: &[String]) -> bool {
     }
 }
 
-fn attribution(command: &str) -> bool {
-    kf_core::rx!(
-        r#"(?im)(^|["'])[ \t]*(claude-session|co-authored-by)[ \t]*:|generated with \[?claude"#
-    )
-    .is_match(command)
-}
-
 fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Option<Block> {
     let mut dir = Some(cwd.to_string());
     let mut vars: HashMap<String, String> = HashMap::new();
@@ -594,7 +587,7 @@ fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Optio
         if push_guard::record_assignments(&seg, &mut vars) {
             continue;
         }
-        if publishes_message(&seg) && attribution(command) {
+        if publishes_message(&seg) && kf_core::attribution::found_in(command) {
             return block(
                 "agent-attribution",
                 "agent attribution (Claude-Session, Co-Authored-By, Generated with) is forbidden in commits and PRs: remove the line",
