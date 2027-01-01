@@ -253,3 +253,37 @@ fn agent_attribution_is_blocked_in_commits_and_prs() {
         ],
     );
 }
+
+#[test]
+fn gates_piped_into_tail_or_head_are_blocked() {
+    let _g = lock();
+    let dir = scratch("piped-gate");
+    assert_blocked(
+        &dir,
+        "pipefail",
+        &[
+            "cargo test | tail -5",
+            "cargo clippy --all-targets -- -D warnings 2>&1 | tail -20 && git commit -m x",
+            "cargo +nightly nextest run |& head -40",
+            "cd rust && timeout 600 cargo test 2>&1 | grep FAIL | tail -3",
+            "npm run test:e2e | tail",
+            "pnpm exec playwright test | head",
+            "npx tsc --noEmit | head -30",
+            "python -m pytest -q | tail -1",
+            "gh pr checks 12 | tail -4",
+            "kf gate --full | tail",
+        ],
+    );
+    assert_passes(
+        &dir,
+        &[
+            "set -o pipefail; cargo test | tail -5",
+            "cargo test | tail -5; echo ${PIPESTATUS[0]}",
+            "cargo test > out.log 2>&1; tail -5 out.log",
+            "cargo test && git log | head",
+            "git log --oneline | head -5",
+            "cargo --version | head -1",
+            "echo 'cargo test | tail'",
+        ],
+    );
+}
