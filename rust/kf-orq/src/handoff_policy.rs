@@ -97,8 +97,11 @@ pub fn problems(body: &str) -> Vec<String> {
     }
     let chars: usize = lines.iter().map(|l| l.chars().count()).sum();
     if chars > MAX_CHARS {
+        let excess = chars - MAX_CHARS;
+        let longest = lines.iter().max_by_key(|l| l.chars().count());
+        let start: String = longest.map_or("", |l| l.trim()).chars().take(60).collect();
         out.push(format!(
-            "handoff com {chars} caracteres (máx {MAX_CHARS}): só o que a sessão seguinte precisa para o Próximo passo"
+            "handoff com {chars} caracteres (máx {MAX_CHARS}): corta pelo menos {excess}; só o que a sessão seguinte precisa para o Próximo passo. Linha maior: {start}"
         ));
     }
     let read = field(body, "Ler").map_or(0, |v| {
@@ -519,7 +522,9 @@ mod tests {
         let used: usize = content(BODY).iter().map(|l| l.chars().count()).sum();
         let filled = |n: usize| format!("{BODY}\n{}", "a".repeat(n - used));
         check(&filled(MAX_CHARS)).unwrap();
-        assert!(check(&filled(MAX_CHARS + 1)).is_err());
+        let over = check(&filled(MAX_CHARS + 1)).unwrap_err().to_string();
+        assert!(over.contains("pelo menos 1;"), "{over}");
+        assert!(over.contains("Linha maior: "), "{over}");
         let wide = format!("{BODY}\nFactos: {}", "a".repeat(MAX_CHARS));
         assert!(check(&wide).unwrap_err().contains("caracteres"));
         for l in [
