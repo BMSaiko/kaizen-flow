@@ -678,6 +678,71 @@ fn alterados_protegidos(repo: &str, base: &str) -> Vec<String> {
     v
 }
 
+fn is_comment(file: &str, line: &str) -> bool {
+    let text = line.trim_start();
+    match file.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("rs" | "js" | "jsx" | "ts" | "tsx") => {
+            text.starts_with("//") || text.starts_with("/*")
+        }
+        Some("py" | "sh") => text.starts_with('#') && !text.starts_with("#!"),
+        _ => false,
+    }
+}
+
+fn added_comments(diff: &str) -> Vec<String> {
+    let mut file = "";
+    let mut number = 0usize;
+    let mut in_hunk = false;
+    let mut found = Vec::new();
+    for line in diff.lines() {
+        if line.starts_with("diff --git ") {
+            in_hunk = false;
+        } else if let Some(name) = line.strip_prefix("+++ b/").filter(|_| !in_hunk) {
+            file = name;
+        } else if let Some(hunk) = line.strip_prefix("@@ ") {
+            in_hunk = true;
+            number = hunk
+                .split_once('+')
+                .and_then(|(_, rest)| rest.split([',', ' ']).next())
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0);
+        } else if let Some(added) = line.strip_prefix('+').filter(|_| in_hunk) {
+            if is_comment(file, added) {
+                found.push(format!("{file}:{number}"));
+            }
+            number += 1;
+        }
+    }
+    found
+}
+
+fn cmd_comments(repo: &str, base: &str) -> (String, String, i32) {
+    let out = kf_git::command_in(repo)
+        .args([
+            "diff",
+            "-U0",
+            "--no-color",
+            "--no-ext-diff",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--merge-base",
+            base,
+        ])
+        .output();
+    let Some(out) = out.ok().filter(|o| o.status.success()) else {
+        return (String::new(), format!("cannot diff against {base}\n"), 1);
+    };
+    let found = added_comments(&String::from_utf8_lossy(&out.stdout));
+    if found.is_empty() {
+        return (String::new(), String::new(), 0);
+    }
+    (
+        String::new(),
+        format!("comments added in code: {}\n", found.join(", ")),
+        1,
+    )
+}
+
 fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
     let tocados = alterados_protegidos(repo, base);
     if tocados.is_empty() {
@@ -858,8 +923,13 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         Some("check") => return repo_guard::run(&args[1..], stdin),
         Some("diff") => {
             let repo = flag_value(args, "--repo").map_or(".", String::as_str);
-            let base = flag_value(args, "--base").map_or("origin/main", String::as_str);
-            return cmd_diff(repo, base);
+            let base = flag_value(args, "--base")
+                .cloned()
+                .unwrap_or_else(|| format!("origin/{}", kf_git::default_branch(repo)));
+            if args.iter().any(|a| a == "--comments") {
+                return cmd_comments(repo, &base);
+            }
+            return cmd_diff(repo, &base);
         }
         _ => {}
     }

@@ -276,7 +276,12 @@ fn plan_gate(dest: &Path, plan: &mut Plan) {
         return;
     }
     match config.get("gate") {
-        None => plan.gate = commands,
+        None => {
+            plan.gate = commands;
+            if dest.join("Cargo.toml").exists() {
+                plan.gate.push("kf guard diff --comments".into());
+            }
+        }
         Some(gate) if !gate.to_string().contains("clippy") && dest.join("Cargo.toml").exists() => {
             plan.notes
                 .push("existing gate kept as it is; it does not run clippy".into());
