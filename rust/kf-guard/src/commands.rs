@@ -400,6 +400,32 @@ fn search_hit(s: &[String], dir: &str, vars: &HashMap<String, String>) -> Option
     )
 }
 
+fn is_gate(s: &[String]) -> bool {
+    let s: Vec<&str> = s
+        .iter()
+        .map(|a| base_name(a))
+        .skip_while(|a| RUNNERS.contains(a))
+        .filter(|a| !a.starts_with(['-', '+']))
+        .collect();
+    let second = s.get(1).copied().unwrap_or("");
+    let third = s.get(2).copied().unwrap_or("");
+    let script = |name: &str| {
+        ["test", "lint", "typecheck", "check", "e2e"]
+            .iter()
+            .any(|gate| name == *gate || name.starts_with(&format!("{gate}:")))
+    };
+    match s.first().copied().unwrap_or("") {
+        "pytest" | "tsc" | "eslint" | "vitest" | "jest" => true,
+        "cargo" => matches!(second, "test" | "nextest" | "clippy" | "check"),
+        "npm" | "pnpm" | "yarn" => script(second) || (second == "run" && script(third)),
+        "playwright" => second == "test",
+        "python" | "python3" => second == "pytest",
+        "kf" => matches!(second, "gate" | "sp-gates" | "test"),
+        "gh" => (second == "pr" && third == "checks") || (second == "run" && third == "watch"),
+        _ => false,
+    }
+}
+
 pub fn evaluate(command: &str, cwd: &str) -> Vec<CommandHit> {
     let mut dir = Some(cwd.to_string());
     let mut vars: HashMap<String, String> = std::env::var("HOME")
@@ -408,9 +434,22 @@ pub fn evaluate(command: &str, cwd: &str) -> Vec<CommandHit> {
         .collect();
     let mut piped = false;
     let mut hits = Vec::new();
+    let mut gate_upstream = false;
+    let keeps_status = command.contains("pipefail") || command.contains("PIPESTATUS");
     for (segment, separator) in segmentos_sep(&space_pipes(command)) {
         let after_pipe = std::mem::replace(&mut piped, separator == "|");
         let s = strip_prefixes(&segment);
+        let gate_feeds = after_pipe && gate_upstream;
+        gate_upstream = gate_feeds || is_gate(s) || is_gate(&segment);
+        if gate_feeds
+            && !keeps_status
+            && matches!(s.first().map(|w| base_name(w)), Some("tail" | "head"))
+        {
+            hits.extend(hit(
+                "piped-gate",
+                "gate cortado por tail/head esconde o rc: começa o comando com `set -o pipefail;` ou redireciona para um ficheiro",
+            ));
+        }
         if s.is_empty() {
             push_guard::record_assignments(&segment, &mut vars);
             continue;
