@@ -229,3 +229,27 @@ fn shadow_rules_log_without_blocking_and_keep_other_rules_enforced() {
     let log = std::fs::read_to_string(scratch_log().join("guard.log")).unwrap();
     assert!(log.contains("shadow Bash git-stash"));
 }
+
+#[test]
+fn agent_attribution_is_blocked_in_commits_and_prs() {
+    let _g = lock();
+    let dir = scratch("attribution");
+    assert_blocked(
+        &dir,
+        "agent attribution",
+        &[
+            "git commit -m \"fix: x\n\nClaude-Session: https://claude.ai/code/session_1\"",
+            "git -C /tmp/x commit -m 'fix: x' -m 'Co-Authored-By: bot <b@x>'",
+            "git commit -F - <<'EOF'\nfix: x\n\nClaude-Session: https://claude.ai/code/session_1\nEOF",
+            "gh pr create --title t --body 'Generated with [Claude Code]'",
+        ],
+    );
+    assert_passes(
+        &dir,
+        &[
+            "git commit -m 'feat: block the Claude-Session: trailer'",
+            "git log --grep 'Claude-Session:'",
+            "rg 'Co-Authored-By:' .",
+        ],
+    );
+}
