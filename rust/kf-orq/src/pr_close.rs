@@ -271,13 +271,27 @@ fn iso_agora() -> String {
     )
 }
 
+fn anotar_bloqueio(sp: &Path, motivo: &str) -> std::io::Result<()> {
+    let mut texto = std::fs::read_to_string(sp)?;
+    texto.push_str(&format!("\n- Bloqueado {}: {motivo}\n", iso_agora()));
+    std::fs::write(sp, texto)
+}
+
 fn bloquear_nativo(slug: &str, motivo: &str) {
     if slug.is_empty() {
         return;
     }
     let aviso = |e: &str| eprintln!("aviso: bloqueado não registado ({e})");
     let Some(p) = procurar_sp(&sp_root(), slug) else {
-        aviso(&format!("slug desconhecido: {slug}"));
+        let central = kf_sp::sp_resolve::central_sps();
+        match central.iter().find(|s| s.slug == slug) {
+            Some(sp) => {
+                if let Err(e) = anotar_bloqueio(&sp.path, motivo) {
+                    aviso(&e.to_string());
+                }
+            }
+            None => aviso(&format!("slug desconhecido: {slug}")),
+        }
         return;
     };
     let Ok(txt) = std::fs::read_to_string(&p) else {
@@ -911,6 +925,17 @@ mod tests {
         assert_eq!(s.rc, 11);
         assert!(s.merges.is_empty());
         assert!(s.bloqueios[0].1.starts_with("auditar"));
+    }
+
+    #[test]
+    fn block_of_sp_outside_a_queue_is_noted_in_the_sp() {
+        let dir = kf_test::scratch("block_noted");
+        let sp = dir.join("x.md");
+        std::fs::write(&sp, "# x\n").unwrap();
+        anotar_bloqueio(&sp, "risk path").unwrap();
+        let text = std::fs::read_to_string(&sp).unwrap();
+        assert!(text.starts_with("# x\n"), "{text}");
+        assert!(text.contains(": risk path\n"), "{text}");
     }
 
     #[test]
