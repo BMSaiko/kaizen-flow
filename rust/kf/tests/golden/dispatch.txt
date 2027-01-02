@@ -4,6 +4,12 @@ rc=1
 [stderr]
 erro: No such file or directory (os error 2)
 
+## rule --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf rule prove <commit> [--rule lint:ID|ast-grep:ID|test:PATH] [--rules-at REF] [--repo DIR]
+
 ## herdr --kf-unknown-flag
 rc=1
 [stdout]
