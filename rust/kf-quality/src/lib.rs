@@ -397,6 +397,15 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(b) => b,
         Err(e) => return fail(e),
     };
+    let needs_node = base_all
+        .values()
+        .flat_map(|rs| rs.keys())
+        .any(|r| matches!(tool(r), "eslint" | "tsc"));
+    if a.so.is_none() && needs_node && !Path::new(&a.repo).join("node_modules").is_dir() {
+        return fail(
+            "node_modules missing, eslint and tsc cannot run: install the dependencies".into(),
+        );
+    }
     let atual = match medir(&a.repo, &fs) {
         Ok(m) => m,
         Err(e) => return fail(e),
