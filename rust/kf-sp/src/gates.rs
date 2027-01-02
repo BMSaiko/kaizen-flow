@@ -80,11 +80,20 @@ pub(crate) fn command_unquoted(linha: &str) -> Option<String> {
     Some(crate::frontmatter::desasparar(strip(resto)))
 }
 
+fn block_joiner(value: &str) -> Option<&'static str> {
+    match value {
+        "|" | "|-" => Some("\n"),
+        ">" | ">-" => Some(" "),
+        _ => None,
+    }
+}
+
 /// Gates do frontmatter, pela ordem em que aparecem (`gates:` seguido de `- cmd:` indentados).
 pub fn parse_gates(texto: &str) -> Vec<Gate> {
     let mut gates = Vec::new();
     let mut em_gates = false;
-    for linha in linhas(texto) {
+    let mut all = linhas(texto).into_iter().peekable();
+    while let Some(linha) = all.next() {
         if !em_gates {
             em_gates = linha
                 .strip_prefix("gates:")
@@ -100,9 +109,19 @@ pub fn parse_gates(texto: &str) -> Vec<Gate> {
         if linha.chars().next().is_some_and(|c| !is_space(c)) {
             break;
         }
-        if let Some(cmd) = command_unquoted(linha) {
-            gates.push(Gate { cmd });
+        let Some(mut cmd) = command_unquoted(linha) else {
+            continue;
+        };
+        if let Some(joiner) = block_joiner(&cmd) {
+            let indent = |l: &str| l.len() - l.trim_start_matches(is_space).len();
+            let key_indent = indent(linha) + 2;
+            let mut body = Vec::new();
+            while let Some(next) = all.next_if(|l| indent(l) > key_indent) {
+                body.push(strip(next));
+            }
+            cmd = body.join(joiner);
         }
+        gates.push(Gate { cmd });
     }
     gates
 }
