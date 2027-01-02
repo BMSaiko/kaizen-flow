@@ -86,9 +86,7 @@ pub fn branch_matches(branch: &str, slug: &str) -> bool {
 }
 
 pub fn matching_worktree(repo: &Path, slug: &str) -> Option<PathBuf> {
-    let out = kf_git::command_in(repo)
-        .args(["worktree", "list", "--porcelain"])
-        .output()
+    let out = kf_git::output_in(repo, &["worktree", "list", "--porcelain"])
         .ok()
         .filter(|o| o.status.success())?;
     let text = String::from_utf8_lossy(&out.stdout);
