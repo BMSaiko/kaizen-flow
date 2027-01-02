@@ -1011,6 +1011,17 @@ fn committed_names(commit: &CommitHit, top: &str) -> Vec<String> {
     names
 }
 
+fn only_new_staged(commit: &CommitHit, main: &str) -> bool {
+    if commit.all || !commit.adds.is_empty() || Path::new(main).join("scripts/sb.py").exists() {
+        return false;
+    }
+    gitq(
+        &commit.dir,
+        &["diff", "--cached", "--name-status", "--no-renames"],
+    )
+    .is_some_and(|out| !out.trim().is_empty() && out.trim().lines().all(|l| l.starts_with('A')))
+}
+
 fn check_commit(ctx: &Ctx, cwd: &str, command: &str) -> Option<String> {
     let c = commit_dir(command, cwd)?;
     let hit = ctx.main_checkout(&c.dir)?;
@@ -1029,10 +1040,19 @@ fn check_commit(ctx: &Ctx, cwd: &str, command: &str) -> Option<String> {
     } else {
         String::new()
     };
+    let next = if only_new_staged(&c, &hit.main) {
+        format!(
+            "kf sb-worktree adopt {} -m \"<mensagem>\" --repo \"{}\"",
+            slug_of(first),
+            hit.main
+        )
+    } else {
+        ensure_cmd(&hit.main, Some(first))
+    };
     Some(block_msg(
         &format!("o commit ({first}{extra})"),
         &hit.main,
-        ensure_cmd(&hit.main, Some(first)),
+        next,
         c.unresolved,
     ))
 }
