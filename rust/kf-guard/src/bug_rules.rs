@@ -457,6 +457,9 @@ fn prove(
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let usage = || (String::new(), format!("usage: {USAGE}\n"), 2);
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        return (format!("usage: {USAGE}\n"), String::new(), 0);
+    }
     let mut rest = args.iter();
     let (Some("prove"), Some(commit)) = (rest.next().map(String::as_str), rest.next()) else {
         return usage();

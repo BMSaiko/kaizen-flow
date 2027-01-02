@@ -235,3 +235,10 @@ fn nested_compiler_code_counts_once() {
     assert_eq!(rc, 0, "{out}");
     assert!(out.contains("1 before"), "{out}");
 }
+
+#[test]
+fn help_flag_prints_usage_with_success() {
+    let (out, err, code) = kf_guard::bug_rules::run(&["prove".to_string(), "--help".to_string()]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.starts_with("usage: kf rule prove"), "{out}");
+}
