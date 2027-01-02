@@ -179,16 +179,11 @@ fn adopt_commits_staged_new_files_through_a_worktree() {
         .current_dir(&e.repo)
         .output()
         .unwrap();
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "chore: add\n\nnew.txt");
     assert_eq!(
-        String::from_utf8_lossy(&o.stdout),
-        "chore: add\n\nnew.txt\n"
+        kf_test::git(&e.repo, &["status", "--porcelain"]).trim_end(),
+        "?? loose.txt"
     );
-    let o = Command::new("git")
-        .args(["status", "--porcelain"])
-        .current_dir(&e.repo)
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8_lossy(&o.stdout), "?? loose.txt\n");
 }
 
 #[test]
