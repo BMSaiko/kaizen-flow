@@ -174,12 +174,10 @@ fn adopt_commits_staged_new_files_through_a_worktree() {
         &["adopt", "first", "-m", "chore: add", "--repo", e.repo_arg()],
     );
     assert_eq!(rc, 0, "{err}");
-    let o = Command::new("git")
-        .args(["log", "-1", "--name-only", "--format=%s"])
-        .current_dir(&e.repo)
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8_lossy(&o.stdout), "chore: add\n\nnew.txt");
+    assert_eq!(
+        kf_test::git(&e.repo, &["log", "-1", "--name-only", "--format=%s"]).trim_end(),
+        "chore: add\n\nnew.txt"
+    );
     assert_eq!(
         kf_test::git(&e.repo, &["status", "--porcelain"]).trim_end(),
         "?? loose.txt"
