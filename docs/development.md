@@ -8,6 +8,8 @@ The Rust workspace lives in `rust/` (`cargo build --manifest-path rust/Cargo.tom
 ## Test
 `cargo nextest run --manifest-path rust/Cargo.toml`
 
+The tests need `ast-grep` on `PATH`.
+
 ## Gates
 - `cargo fmt --manifest-path rust/Cargo.toml -- --check`
 - `cargo nextest run --manifest-path rust/Cargo.toml`

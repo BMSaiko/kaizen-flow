@@ -67,6 +67,7 @@ pub(crate) const TABLE: &[Entry] = &[
     e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--baseline FILE] [--diff BASE] [--so ruff|mypy|eslint|tsc] [--atualizar] [--strict-lista]"),
     e("ship-proof", "quality", "Fail when a Done SP of a code repo has no merged PR in its Report", kf_orq::ship_proof::USAGE),
     e("ship-testes-guard", "quality", "Fail when the owner's tests were weakened in a diff", "kf ship-testes-guard BASE..HEAD [--repo DIR]"),
+    e("rule", "quality", "Prove that a bug rule fails before a fix and passes after it", kf_guard::bug_rules::USAGE),
     e("gate", "quality", "Run the full repo gate or mutation-check an SP's gates", "kf gate --full [--repo DIR] | kf gate --mutate SP [--budget S] [--max-mutants N] [--json]"),
     e("test", "quality", "Run the test suites of the repo", "kf test [fast|full] [--keep-basetemp] [-- ARGS...]"),
     e("neutralidade", "quality", "Fail when the core names a harness or model", kf_quality::neutrality::HELP),

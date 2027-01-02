@@ -264,6 +264,7 @@ fn run_guard(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("rule") => emit(kf_guard::bug_rules::run(&args[1..])),
         Some("gate") => {
             let (out, err, rc) = kf_guard::gate::run(&args[1..]);
             print!("{out}");

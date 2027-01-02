@@ -162,3 +162,40 @@ fn needs_and_slug_of_answer_from_paths() {
     let (rc, out, err) = e.run(&e.repo, &["slug-of"]);
     assert_eq!((rc, out.as_str()), (0, ""), "{err}");
 }
+
+#[test]
+fn adopt_commits_staged_new_files_through_a_worktree() {
+    let e = Env::new();
+    std::fs::write(e.repo.join("new.txt"), "n\n").unwrap();
+    std::fs::write(e.repo.join("loose.txt"), "l\n").unwrap();
+    kf_test::git(&e.repo, &["add", "new.txt"]);
+    let (rc, _, err) = e.run(
+        &e.repo,
+        &["adopt", "first", "-m", "chore: add", "--repo", e.repo_arg()],
+    );
+    assert_eq!(rc, 0, "{err}");
+    assert_eq!(
+        kf_test::git(&e.repo, &["log", "-1", "--name-only", "--format=%s"]).trim_end(),
+        "chore: add\n\nnew.txt"
+    );
+    assert_eq!(
+        kf_test::git(&e.repo, &["status", "--porcelain"]).trim_end(),
+        "?? loose.txt"
+    );
+}
+
+#[test]
+fn adopt_refuses_changes_to_tracked_files_and_an_empty_index() {
+    let e = Env::new();
+    let (rc, _, err) = e.run(&e.repo, &["adopt", "x", "-m", "m", "--repo", e.repo_arg()]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("nada em stage"), "{err}");
+    std::fs::write(e.repo.join("a.txt"), "1\n").unwrap();
+    kf_test::git(&e.repo, &["add", "a.txt"]);
+    kf_test::git(&e.repo, &["commit", "-qm", "a"]);
+    std::fs::write(e.repo.join("a.txt"), "2\n").unwrap();
+    kf_test::git(&e.repo, &["add", "a.txt"]);
+    let (rc, _, err) = e.run(&e.repo, &["adopt", "x", "-m", "m", "--repo", e.repo_arg()]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("só ficheiros novos"), "{err}");
+}

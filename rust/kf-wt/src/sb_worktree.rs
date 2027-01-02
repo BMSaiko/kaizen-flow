@@ -762,6 +762,38 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     Ok(wt)
 }
 
+fn adopt(repo: &Path, slug: &str, message: &str) -> R<String> {
+    let root = main_root(repo)?;
+    if is_vault(&root) {
+        return erro("adopt não se aplica ao vault: usa kf sb-worktree ensure");
+    }
+    let staged = sb_git(
+        &root,
+        &["diff", "--cached", "--name-status", "--no-renames"],
+    )?;
+    if staged.is_empty() {
+        return erro("nada em stage no checkout principal");
+    }
+    if staged.lines().any(|line| !line.starts_with('A')) {
+        return erro("adopt aceita só ficheiros novos; o resto edita-se numa worktree");
+    }
+    let tree = sb_git(&root, &["write-tree"])?;
+    let wt = ensure(&root, slug)?;
+    if sb_git(&wt, &["rev-parse", "HEAD"])? != sb_git(&root, &["rev-parse", "HEAD"])?
+        || !sb_git(&wt, &["status", "--porcelain"])?.is_empty()
+    {
+        return erro(format!("worktree já em uso: {}", wt.display()));
+    }
+    sb_git(&wt, &["read-tree", "-u", "--reset", &tree])?;
+    if let Err(failure) = sb_git(&wt, &["commit", "-q", "-m", message]) {
+        sb_git(&wt, &["read-tree", "-u", "--reset", "HEAD"])?;
+        return Err(failure);
+    }
+    let branch = sb_git(&wt, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    sb_git(&root, &["merge", "--ff-only", &branch])?;
+    Ok(format!("{branch} integrado no checkout principal"))
+}
+
 fn require_wt(repo: &Path, name: &str) -> R<PathBuf> {
     let wt = find(&main_root(repo)?, name)?;
     wt.ok_or_else(|| {
@@ -1581,7 +1613,7 @@ fn erro_uso(msg: &str) -> u8 {
 pub fn run(args: &[String]) -> u8 {
     let Some(cmd) = args.first() else {
         eprintln!(
-            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|tmp-prune|report|needs|slug-of|list> ..."
+            "uso: kf sb-worktree <ensure|merge|finish|adopt|clean|clean-all|target-prune|tmp-prune|report|needs|slug-of|list> ..."
         );
         return 2;
     };
@@ -1724,6 +1756,7 @@ fn run_list(repo: &Path) -> u8 {
 fn run_slug_command(repo: &Path, cmd: &str, rest: &[String]) -> u8 {
     let tem_map = cli::tem(rest, "--map");
     let (map_vals, rest_sem_map) = cli::extrair_multi(rest, "--map");
+    let (messages, rest_sem_map) = cli::extrair_multi(&rest_sem_map, "-m");
     let pos = cli::posicionais(&rest_sem_map);
     if pos.len() != 1 {
         eprintln!("erro: slug obrigatório");
@@ -1740,6 +1773,10 @@ fn run_slug_command(repo: &Path, cmd: &str, rest: &[String]) -> u8 {
             ensure(repo, slug).map(|wt| map_paths(repo, &wt, &mapvals).join("\n"))
         }
         "ensure" => ensure(repo, slug).map(|wt| wt.to_string_lossy().into_owned()),
+        "adopt" => match messages.as_slice() {
+            [message] => adopt(repo, slug, message),
+            _ => erro("adopt precisa de -m \"<mensagem>\""),
+        },
         "merge" => merge(repo, slug, force),
         "finish" => finish(repo, slug, force),
         "clean" => clean(repo, slug),

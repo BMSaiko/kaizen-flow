@@ -1,5 +1,6 @@
 pub(crate) const COMMANDS: &[&str] = &[
     "sb-worktree",
+    "rule",
     "herdr",
     "version",
     "context-budget",

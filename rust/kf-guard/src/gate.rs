@@ -70,6 +70,18 @@ fn check_base_integrated(toplevel: &str) -> Result<bool, Outcome> {
     Ok(unborn)
 }
 
+fn check_bug_rules(toplevel: &str) -> Result<(), Outcome> {
+    let base = base_branch(toplevel);
+    let remote = format!("origin/{base}");
+    let known = git_out(toplevel, &["rev-parse", "--verify", "-q", &remote]).is_some();
+    let base = if known { remote } else { base };
+    if git_out(toplevel, &["rev-parse", "--verify", "-q", &base]).is_none() {
+        return Ok(());
+    }
+    crate::bug_rules::check_range(toplevel, &base)
+        .map_err(|text| refused(format!("gate: {text}\n"), 1))
+}
+
 fn configured_commands(toplevel: &str) -> Result<Vec<String>, Outcome> {
     let mirror = crate::mirror::skills_mirror_diff(Path::new(toplevel));
     if !mirror.is_empty() {
@@ -147,6 +159,9 @@ fn full_gate(repo: &str, cache: &Path) -> Result<Outcome, Outcome> {
     };
     let unborn = check_base_integrated(&info.toplevel)?;
     let commands = configured_commands(&info.toplevel)?;
+    if !unborn {
+        check_bug_rules(&info.toplevel)?;
+    }
     let mut out = run_commands(&commands, &info.toplevel, cache)?;
     if unborn {
         out.push_str("sem commits ainda: sem selo\n");
