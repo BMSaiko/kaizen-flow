@@ -10,7 +10,7 @@ regex = "1"
 kf-core = { path = "../kf-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-fancy-regex = "0.21"
+fancy-regex = "0.22"
 sha1 = "0.11"
 sha2 = "0.11"
 ruff_python_parser = "0.0.25"
