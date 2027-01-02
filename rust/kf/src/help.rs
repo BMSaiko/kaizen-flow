@@ -103,6 +103,7 @@ pub(crate) const TABLE: &[Entry] = &[
     e("self-update", "core", "Update the kf binary", "kf self-update [--slug S] [--repo PATH] [--dry-run]"),
     e("hooks", "core", "Fire the project hooks for an SP event", kf_orq::hooks::USO),
     e("release", "core", "Assisted release: semver, changelog and PR", "kf release (plan|prepare|publish) [--repo DIR] [--base BRANCH] [--data YYYY-MM-DD] [--gate CMD]... [--confirmo]"),
+    e("release-gate", "core", "Block a release on a missing link, empty backup or unpublished notes", kf_orq::release_gate::USAGE),
     e("tab-title", "core", "Set the terminal tab title", "kf tab-title SLUG [--pane N]"),
     e("sb-worktree", "git", "Manage vault worktrees", "kf sb-worktree (ensure SLUG [--map PATH...]|needs PATH...|merge SLUG [--force]|finish SLUG [--force]|clean SLUG|clean-all [--yes]|list|report [--json]|slug-of PATH...|target-prune [--all DIR] [--days N] [--yes]|tmp-prune [--dir DIR] [--days N] [--yes]) [--repo DIR]"),
     e("wt-curator", "git", "Review and clean stale worktrees", "kf wt-curator [--repo DIR | --all DIR [--all DIR]... [--idle-hours N]] [--dias N] [--json | --aplicar]"),

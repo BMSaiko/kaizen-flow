@@ -81,6 +81,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "ship",
     "hooks",
     "release",
+    "release-gate",
     "self-update",
     "tab-title",
     "pr-watch",

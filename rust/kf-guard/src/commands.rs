@@ -190,14 +190,16 @@ fn config_root(dir: &str) -> Option<&Path> {
         .find(|a| a.join(kf_config::CONFIG_NAME).is_file() || a.join(".git").exists())
 }
 
-fn newest_mtime(path: &Path) -> Option<SystemTime> {
+pub fn newest_backup_mtime(path: &Path) -> Option<SystemTime> {
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_dir() {
-        return meta.modified().ok();
+        return (meta.len() > 0).then(|| meta.modified().ok()).flatten();
     }
     std::fs::read_dir(path)
         .ok()?
-        .filter_map(|e| e.ok()?.metadata().ok()?.modified().ok())
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| !t.is_symlink()))
+        .filter_map(|e| newest_backup_mtime(&e.path()))
         .max()
 }
 
@@ -291,7 +293,7 @@ fn migration_hit(s: &[String], dir: &str) -> Option<CommandHit> {
         .and_then(Value::as_u64)
         .unwrap_or(DEFAULT_MAX_AGE_HOURS);
     let limit = Duration::from_secs(hours.saturating_mul(3600));
-    let fresh = newest_mtime(&resolve(&root.to_string_lossy(), path))
+    let fresh = newest_backup_mtime(&resolve(&root.to_string_lossy(), path))
         .is_some_and(|m| m.elapsed().map_or(true, |age| age <= limit));
     if fresh {
         return None;
