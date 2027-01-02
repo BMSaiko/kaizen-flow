@@ -242,3 +242,18 @@ fn help_flag_prints_usage_with_success() {
     assert_eq!(code, 0, "{err}");
     assert!(out.starts_with("usage: kf rule prove"), "{out}");
 }
+
+#[test]
+fn gate_refuses_untracked_rules_dir() {
+    let dir = branch_with(
+        "untracked_rules_dir",
+        GOOD,
+        "fix: style\n\nRule: none (css only)",
+    );
+    write(&dir, ".gitignore", ".kaizen/\n");
+    kf_test::git(&dir, &["rm", "-rq", "--cached", ".kaizen"]);
+    commit(&dir, "chore: hide the rules");
+    let (rc, out) = gate(&dir);
+    assert_ne!(rc, 0, "{out}");
+    assert!(out.contains("not tracked by git"), "{out}");
+}
