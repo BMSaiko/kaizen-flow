@@ -1,7 +1,8 @@
+use std::cell::RefCell;
 #[cfg(test)]
 use std::collections::BTreeSet;
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::process::Command;
 use std::sync::{Mutex, OnceLock};
@@ -26,8 +27,84 @@ pub fn command_in(dir: impl AsRef<OsStr>) -> Command {
     command
 }
 
+thread_local! {
+    static READS: RefCell<Option<HashMap<ReadKey, std::process::Output>>> =
+        const { RefCell::new(None) };
+}
+
+type ReadKey = (OsString, Vec<String>);
+
+pub struct ReadCache(());
+
+impl Drop for ReadCache {
+    fn drop(&mut self) {
+        READS.with(|reads| *reads.borrow_mut() = None);
+    }
+}
+
+#[must_use]
+pub fn cache_reads() -> ReadCache {
+    READS.with(|reads| *reads.borrow_mut() = Some(HashMap::new()));
+    ReadCache(())
+}
+
+fn is_read(args: &[&str]) -> bool {
+    matches!(
+        args,
+        ["rev-parse", ..] | ["worktree", "list", ..] | ["config", "--get" | "--get-regexp", ..]
+    )
+}
+
+pub fn output_in(dir: impl AsRef<OsStr>, args: &[&str]) -> std::io::Result<std::process::Output> {
+    let dir = dir.as_ref();
+    let run = || command_in(dir).args(args).output();
+    if !is_read(args) {
+        return run();
+    }
+    let key = (
+        dir.to_os_string(),
+        args.iter().map(|a| a.to_string()).collect::<Vec<_>>(),
+    );
+    if let Some(hit) = READS.with(|reads| reads.borrow().as_ref()?.get(&key).cloned()) {
+        return Ok(hit);
+    }
+    let output = run()?;
+    READS.with(|reads| {
+        if let Some(map) = reads.borrow_mut().as_mut() {
+            map.insert(key, output.clone());
+        }
+    });
+    Ok(output)
+}
+
+pub fn default_branch(dir: impl AsRef<OsStr>) -> String {
+    let dir = dir.as_ref();
+    let remote_head = stdout_in(
+        dir,
+        &["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"],
+    )
+    .and_then(|name| name.trim().strip_prefix("origin/").map(str::to_string))
+    .filter(|name| !name.is_empty());
+    if let Some(name) = remote_head {
+        return name;
+    }
+    let exists = |name: &str| {
+        [
+            format!("refs/remotes/origin/{name}"),
+            format!("refs/heads/{name}"),
+        ]
+        .iter()
+        .any(|r| stdout_in(dir, &["rev-parse", "--verify", "-q", r]).is_some())
+    };
+    if !exists("main") && exists("master") {
+        "master".into()
+    } else {
+        "main".into()
+    }
+}
+
 pub fn stdout_in(dir: impl AsRef<OsStr>, args: &[&str]) -> Option<String> {
-    let out = command_in(dir).args(args).output().ok()?;
+    let out = output_in(dir, args).ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
@@ -880,5 +957,25 @@ mod command_tests {
     #[test]
     fn stdout_in_is_none_when_the_directory_is_missing() {
         assert_eq!(stdout_in("/no/such/directory", &["--version"]), None);
+    }
+}
+
+#[cfg(test)]
+mod read_cache_tests {
+    use super::*;
+
+    #[test]
+    fn reads_are_reused_only_while_the_cache_is_alive() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| stdout_in(dir.path(), args);
+        git(&["init", "-q"]).unwrap();
+        git(&["config", "x.y", "one"]).unwrap();
+        let read = || git(&["config", "--get", "x.y"]).unwrap();
+        let cache = cache_reads();
+        assert_eq!(read(), "one\n");
+        git(&["config", "x.y", "two"]).unwrap();
+        assert_eq!(read(), "one\n");
+        drop(cache);
+        assert_eq!(read(), "two\n");
     }
 }

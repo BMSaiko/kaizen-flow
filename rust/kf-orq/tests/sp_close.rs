@@ -1239,3 +1239,22 @@ fn docs_only_closes_and_skill_text_does_not_count_as_docs() {
     std::fs::write(d.join("skills/x/SKILL.md"), "x\n").unwrap();
     assert_eq!(close_of(&d).0, 1);
 }
+
+#[test]
+fn close_with_next_and_commit_reports_nothing_to_stage_outside_git() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("next-commit");
+    std::env::set_var("GIT_CEILING_DIRECTORIES", d.parent().unwrap());
+    let path = make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let mut o = opts(&d, Some("teste"));
+    o.next = true;
+    o.commit = true;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(!path.exists());
+    assert!(
+        joined(&lines).contains("COMMIT: nada para stage (sem alterações ou fora de repo git)"),
+        "{}",
+        joined(&lines)
+    );
+}

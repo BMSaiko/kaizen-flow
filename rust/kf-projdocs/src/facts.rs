@@ -261,6 +261,14 @@ pub(crate) fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> O
     }
 }
 
+fn ci_shards(root: &Path) -> u64 {
+    std::fs::read(root.join("kaizen.config.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|config| config.pointer("/ci/shards").and_then(Value::as_u64))
+        .unwrap_or(1)
+}
+
 pub(crate) fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts {
     let files = list_files(root);
     let detection = detect_files(&files);
@@ -278,6 +286,7 @@ pub(crate) fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen
         test_cmd: crate::gen::test_cmd(detection.kind),
         nivel: Some(nivel),
         gates: detect_gates(root, &files),
+        ci_shards: ci_shards(root),
         modules,
         branches,
         commit_types,

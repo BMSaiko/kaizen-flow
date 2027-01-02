@@ -1,0 +1,65 @@
+name: bug-rules
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: ast-grep scan
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/ast-grep.zip"
+          curl -fsSL -o "$zip" https://github.com/ast-grep/ast-grep/releases/download/0.51.1/app-x86_64-unknown-linux-gnu.zip
+          echo "42514f77ae0c8a25d7d32154d31d3e7e16f3ab894f8ce76ce417de234ee49157  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP/ast-grep"
+          "$RUNNER_TEMP/ast-grep/ast-grep" scan
+      - name: protected files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if git log --format=%B "$BASE..$HEAD" | grep -ix 'protected-files: ok' > /dev/null; then
+            exit 0
+          fi
+          patterns=""
+          if git cat-file -e "$BASE:.kaizen/protegidos.txt" 2> /dev/null; then
+            patterns="$(git show "$BASE:.kaizen/protegidos.txt")"
+          fi
+          changed="$(git diff --no-renames --name-only --diff-filter=MD "$BASE...$HEAD")"
+          start="$(git merge-base "$BASE" "$HEAD")"
+          lint_tables() {
+            git show "$1" 2> /dev/null | awk '/^[ \t]*\[/ { on = ($0 ~ /^[ \t]*\[+(workspace\.)?lints[].]/) } NF && (on || /^[ \t]*(workspace\.)?lints[.= \t]/)' || true
+          }
+          failed=0
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            while IFS= read -r pattern; do
+              case "$pattern" in '' | '#'*) continue ;; esac
+              case "$file" in
+                $pattern)
+                  echo "protected file changed: $file"
+                  failed=1
+                  ;;
+              esac
+            done <<< "$patterns"
+            case "$file" in
+              Cargo.toml | */Cargo.toml)
+                if [ -n "$patterns" ] && [ "$(lint_tables "$start:$file")" != "$(lint_tables "$HEAD:$file")" ]; then
+                  echo "lint tables changed: $file"
+                  failed=1
+                fi
+                ;;
+            esac
+          done <<< "$changed"
+          if [ "$failed" -ne 0 ]; then
+            echo "add the trailer 'Protected-Files: ok' to a commit to allow this"
+          fi
+          exit "$failed"

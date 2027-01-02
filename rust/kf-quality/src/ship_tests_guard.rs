@@ -119,117 +119,124 @@ fn git_err(e: String) -> (String, String, i32) {
     (String::new(), format!("git falhou: {e}\n"), 4)
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
+type Outcome = (String, String, i32);
+
+fn argument_error(message: String) -> Outcome {
+    (String::new(), format!("error: {message}\n"), 2)
+}
+
+fn parse(args: &[String]) -> Result<(String, String), Outcome> {
     let mut repo = ".".to_string();
-    let mut intervalo: Option<String> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--repo" => {
-                i += 1;
-                match args.get(i) {
-                    Some(v) => repo = v.clone(),
-                    None => {
-                        return (
-                            String::new(),
-                            "error: argument --repo: expected one argument\n".into(),
-                            2,
-                        )
-                    }
+    let mut range: Option<String> = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--repo" => match it.next() {
+                Some(v) => repo = v.clone(),
+                None => {
+                    return Err(argument_error(
+                        "argument --repo: expected one argument".into(),
+                    ))
                 }
+            },
+            x if x.starts_with("--") => {
+                return Err(argument_error(format!("unrecognized arguments: {x}")))
             }
-            a if a.starts_with("--") => {
-                return (
-                    String::new(),
-                    format!("error: unrecognized arguments: {a}\n"),
-                    2,
-                )
-            }
-            a => {
-                if intervalo.is_some() {
-                    return (
-                        String::new(),
-                        format!("error: unrecognized arguments: {a}\n"),
-                        2,
-                    );
+            x => {
+                if range.is_some() {
+                    return Err(argument_error(format!("unrecognized arguments: {x}")));
                 }
-                intervalo = Some(a.to_string());
+                range = Some(x.to_string());
             }
         }
-        i += 1;
     }
-    let Some(intervalo) = intervalo else {
-        return (
-            String::new(),
-            "error: the following arguments are required: intervalo\n".into(),
-            2,
-        );
-    };
-    let (base, head) = match intervalo.split_once("..") {
-        Some((b, h)) => (b.to_string(), h.to_string()),
-        None => (String::new(), String::new()),
-    };
-    if base.is_empty() || head.is_empty() || base.starts_with('-') || head.starts_with('-') {
-        return ("uso: <base>..<head>\n".into(), String::new(), 64);
+    match range {
+        Some(range) => Ok((repo, range)),
+        None => Err(argument_error(
+            "the following arguments are required: intervalo".into(),
+        )),
     }
-    let repo_path = Path::new(&repo);
-    let base_sha = match ship_git(repo_path, &["merge-base", &base, &head]) {
-        Ok(v) => v.trim().to_string(),
-        Err(e) => return git_err(e),
-    };
-    let depois_paths = match testes(repo_path, &head) {
-        Ok(v) => v,
-        Err(e) => return git_err(e),
-    };
-    if depois_paths.is_empty() {
-        return (
+}
+
+fn base_and_head(range: &str) -> Option<(&str, &str)> {
+    range.split_once("..").filter(|(base, head)| {
+        !base.is_empty() && !head.is_empty() && !base.starts_with('-') && !head.starts_with('-')
+    })
+}
+
+struct Contract {
+    before: BTreeMap<String, String>,
+    after: BTreeMap<String, String>,
+    retired: BTreeMap<String, Option<i64>>,
+    total: usize,
+}
+
+fn load_contract(repo: &Path, base: &str, head: &str) -> Result<Contract, Outcome> {
+    let base_sha = ship_git(repo, &["merge-base", base, head])
+        .map_err(git_err)?
+        .trim()
+        .to_string();
+    let head_tests = testes(repo, head).map_err(git_err)?;
+    if head_tests.is_empty() {
+        return Err((
             format!("sem testes em {head}: o contrato precisa de testes\n"),
             String::new(),
             3,
-        );
+        ));
     }
-    let diff = match ship_git(
-        repo_path,
+    let diff = ship_git(
+        repo,
         &["diff", "--name-only", &format!("{base_sha}..{head}")],
-    ) {
-        Ok(v) => v,
-        Err(e) => return git_err(e),
-    };
-    let mudados: BTreeSet<String> = diff.lines().map(String::from).collect();
-    let antes_paths: Vec<String> = match testes(repo_path, &base_sha) {
-        Ok(v) => v.into_iter().filter(|p| mudados.contains(p)).collect(),
-        Err(e) => return git_err(e),
-    };
-    let antes = match conteudos(repo_path, &base_sha, &antes_paths) {
-        Ok(v) => v,
-        Err(e) => return git_err(e),
-    };
-    let depois_fs: Vec<String> = antes_paths
+    )
+    .map_err(git_err)?;
+    let changed: BTreeSet<String> = diff.lines().map(String::from).collect();
+    let before_paths: Vec<String> = testes(repo, &base_sha)
+        .map_err(git_err)?
+        .into_iter()
+        .filter(|p| changed.contains(p))
+        .collect();
+    let before = conteudos(repo, &base_sha, &before_paths).map_err(git_err)?;
+    let kept: Vec<String> = before_paths
         .iter()
-        .filter(|p| depois_paths.contains(p))
+        .filter(|p| head_tests.contains(p))
         .cloned()
         .collect();
-    let depois = match conteudos(repo_path, &head, &depois_fs) {
-        Ok(v) => v,
-        Err(e) => return git_err(e),
-    };
-    let aposentados = match ship_git(repo_path, &["show", &format!("{head}:{APOSENTADOS}")]) {
+    let after = conteudos(repo, head, &kept).map_err(git_err)?;
+    let retired = match ship_git(repo, &["show", &format!("{head}:{APOSENTADOS}")]) {
         Ok(t) => read_retired(&t),
         Err(_) => BTreeMap::new(),
     };
-    let violacoes = verificar(&antes, &depois, Some(&aposentados));
-    if !violacoes.is_empty() {
-        return (format!("{}\n", violacoes.join("\n")), String::new(), 1);
+    Ok(Contract {
+        before,
+        after,
+        retired,
+        total: head_tests.len(),
+    })
+}
+
+fn guard(args: &[String]) -> Result<Outcome, Outcome> {
+    let (repo, range) = parse(args)?;
+    let Some((base, head)) = base_and_head(&range) else {
+        return Err(("uso: <base>..<head>\n".into(), String::new(), 64));
+    };
+    let c = load_contract(Path::new(&repo), base, head)?;
+    let violations = verificar(&c.before, &c.after, Some(&c.retired));
+    if !violations.is_empty() {
+        return Err((format!("{}\n", violations.join("\n")), String::new(), 1));
     }
-    (
+    Ok((
         format!(
             "testes-contrato ok ({} teste(s) alterado(s), {} no total)\n",
-            antes_paths.len(),
-            depois_paths.len()
+            c.before.len(),
+            c.total
         ),
         String::new(),
         0,
-    )
+    ))
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    guard(args).unwrap_or_else(|outcome| outcome)
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 //! Só `--tipo sp`. Sem `--root` usa a raiz do repositório. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
 
 use crate::frontmatter::{parse, parse_list};
-use crate::pyargs::{parse as parse_args, Opt, AJUDA};
+use crate::pyargs::{parse as parse_args, Args, Opt, AJUDA};
 use crate::pytext::{is_space, splitlines, universal_newlines};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -853,120 +853,114 @@ fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> 
     }
 }
 
-/// `kf sp-list ...` → `(stdout, stderr, rc)` com `ctx` explícito.
-pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
-    let v = |n: &'static str| Opt {
-        nome: n,
-        valor: true,
-        obrigatoria: false,
-    };
-    let f = |n: &'static str| Opt {
-        nome: n,
-        valor: false,
-        obrigatoria: false,
-    };
-    let opts = [
-        v("tree-closed"),
-        v("repo"),
-        v("sort"),
-        f("reverse"),
-        v("project"),
-        v("status"),
-        f("all"),
-        f("flat"),
-        f("tudo"),
-        f("tree"),
-        v("tipo"),
-        f("json"),
-        v("root"),
-    ];
-    let a = match parse_args(args, &opts, &[], 0, 0) {
+type Exit = (String, String, i32);
+
+fn options() -> [Opt; 13] {
+    [
+        Opt::value("tree-closed"),
+        Opt::value("repo"),
+        Opt::value("sort"),
+        Opt::switch("reverse"),
+        Opt::value("project"),
+        Opt::value("status"),
+        Opt::switch("all"),
+        Opt::switch("flat"),
+        Opt::switch("tudo"),
+        Opt::switch("tree"),
+        Opt::value("tipo"),
+        Opt::switch("json"),
+        Opt::value("root"),
+    ]
+}
+
+fn parse_list_args(args: &[String]) -> Result<Args, Exit> {
+    let a = match parse_args(args, &options(), &[], 0, 0) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
-            return ("usage: kf sp-list [-h] ...\n".to_string(), String::new(), 0)
+            return Err(("usage: kf sp-list [-h] ...\n".to_string(), String::new(), 0))
         }
-        Err(e) => return erro(&e),
+        Err(e) => return Err(erro(&e)),
     };
-    if let Err(e) = escolha(a.get("sort"), "sort", &["priority", "created", "status"])
+    escolha(a.get("sort"), "sort", &["priority", "created", "status"])
         .and_then(|()| escolha(a.get("status"), "status", &["todo", "doing"]))
         .and_then(|()| escolha(a.get("tipo"), "tipo", &["sp", "dr", "dp"]))
-    {
-        return erro(&e);
-    }
+        .map_err(|e| erro(&e))?;
     if a.get("tipo").is_some_and(|t| t != "sp") {
-        return (
-            String::new(),
-            "kf sp-list: só --tipo sp (dr|dp ficam no Python)\n".to_string(),
-            2,
-        );
+        return Err(usage_failure(
+            "kf sp-list: só --tipo sp (dr|dp ficam no Python)\n",
+        ));
     }
+    Ok(a)
+}
+
+fn usage_failure(message: &str) -> Exit {
+    (String::new(), message.to_string(), 2)
+}
+
+struct Roots {
+    root: PathBuf,
+    default_repo: Option<PathBuf>,
+}
+
+fn resolve_roots(a: &Args) -> Result<Roots, Exit> {
     let explicit_root = a.get("root").is_some();
     let default_repo = if explicit_root && a.get("tree-closed").is_none_or(str::is_empty) {
         None
     } else {
         crate::sp_report::repo_root()
     };
-    let root_buf = match a.get("root") {
-        Some(r) => PathBuf::from(r),
-        None => match &default_repo {
-            Some(r) => crate::sp_report::sp_root_of(r),
-            None => {
-                return (
-                    String::new(),
-                    "kf sp-list: sem --root e fora de um repositório\n".to_string(),
-                    2,
-                )
-            }
-        },
+    let root = match (a.get("root"), &default_repo) {
+        (Some(r), _) => PathBuf::from(r),
+        (None, Some(r)) => crate::sp_report::sp_root_of(r),
+        (None, None) => {
+            return Err(usage_failure(
+                "kf sp-list: sem --root e fora de um repositório\n",
+            ))
+        }
     };
-    let root = root_buf.as_path();
+    Ok(Roots { root, default_repo })
+}
+
+fn closed_tree(a: &Args, roots: &Roots, slug: &str) -> Exit {
+    let repo = match (a.get("repo"), &roots.default_repo) {
+        (Some(r), _) => PathBuf::from(r),
+        (None, Some(r)) => r.clone(),
+        (None, None) => {
+            return usage_failure("kf sp-list: --tree-closed sem --repo e fora de um repositório\n")
+        }
+    };
     let mut avisos = String::new();
     let project = a.get("project").unwrap_or("");
-    if let Some(slug) = a.get("tree-closed").filter(|s| !s.is_empty()) {
-        let repo = match (a.get("repo"), &default_repo) {
-            (Some(r), _) => PathBuf::from(r),
-            (None, Some(r)) => r.clone(),
-            (None, None) => {
-                return (
-                    String::new(),
-                    "kf sp-list: --tree-closed sem --repo e fora de um repositório\n".to_string(),
-                    2,
-                )
-            }
-        };
-        let (rc, out) = tree_closed(root, slug, &repo, project, &mut avisos);
-        return (out, avisos, rc);
-    }
-    let o = Opcoes {
-        sort: a.get("sort").unwrap_or("status").to_string(),
-        reverse: a.flag("reverse"),
-        project: project.to_string(),
-        status: a.get("status").unwrap_or("").to_string(),
-        all: a.flag("all"),
-        tudo: a.flag("tudo"),
-    };
-    if a.flag("json") {
-        let mut sps = collect_all(root, o.all, &mut avisos);
-        if !o.project.is_empty() {
-            sps.retain(|s| s.project == o.project);
-        }
-        if !o.status.is_empty() {
-            sps.retain(|s| s.status.to_lowercase() == o.status);
-        }
-        return (sps_json(&sps), avisos, 0);
-    }
-    if !a.flag("flat") {
-        let out = main_tree(root, &o, ctx, &mut avisos);
-        return (out, avisos, 0);
-    }
-    let mut sps = collect_all(root, o.all, &mut avisos);
+    let (rc, out) = tree_closed(&roots.root, slug, &repo, project, &mut avisos);
+    (out, avisos, rc)
+}
+
+fn retain_project(sps: &mut Vec<Sp>, o: &Opcoes) {
     if !o.project.is_empty() {
         sps.retain(|s| s.project == o.project);
     }
-    let limits = crate::todo_limit::summary_line(&sps);
+}
+
+fn retain_status(sps: &mut Vec<Sp>, o: &Opcoes) {
     if !o.status.is_empty() {
         sps.retain(|s| s.status.to_lowercase() == o.status);
     }
+}
+
+fn json_listing(root: &Path, o: &Opcoes) -> Exit {
+    let mut avisos = String::new();
+    let mut sps = collect_all(root, o.all, &mut avisos);
+    retain_project(&mut sps, o);
+    retain_status(&mut sps, o);
+    (sps_json(&sps), avisos, 0)
+}
+
+fn flat_listing(root: &Path, o: &Opcoes, ctx: Ctx) -> Exit {
+    let mut avisos = String::new();
+    let mut sps = collect_all(root, o.all, &mut avisos);
+    retain_project(&mut sps, o);
+    let limits = crate::todo_limit::summary_line(&sps);
+    retain_status(&mut sps, o);
     let idx = sort_idx(&sps, &todos(&sps), &o.sort, o.reverse);
     let ordenados: Vec<Sp> = idx.iter().map(|&i| sps[i].clone()).collect();
     let out = format!(
@@ -979,6 +973,38 @@ pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         None => out,
     };
     (out, avisos, 0)
+}
+
+fn listing(a: &Args, ctx: Ctx) -> Result<Exit, Exit> {
+    let roots = resolve_roots(a)?;
+    if let Some(slug) = a.get("tree-closed").filter(|s| !s.is_empty()) {
+        return Ok(closed_tree(a, &roots, slug));
+    }
+    let o = Opcoes {
+        sort: a.get("sort").unwrap_or("status").to_string(),
+        reverse: a.flag("reverse"),
+        project: a.get("project").unwrap_or("").to_string(),
+        status: a.get("status").unwrap_or("").to_string(),
+        all: a.flag("all"),
+        tudo: a.flag("tudo"),
+    };
+    let root = roots.root.as_path();
+    if a.flag("json") {
+        return Ok(json_listing(root, &o));
+    }
+    if !a.flag("flat") {
+        let mut avisos = String::new();
+        let out = main_tree(root, &o, ctx, &mut avisos);
+        return Ok((out, avisos, 0));
+    }
+    Ok(flat_listing(root, &o, ctx))
+}
+
+/// `kf sp-list ...` → `(stdout, stderr, rc)` com `ctx` explícito.
+pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
+    parse_list_args(args)
+        .and_then(|a| listing(&a, ctx))
+        .unwrap_or_else(|exit| exit)
 }
 
 fn sps_json(sps: &[Sp]) -> String {

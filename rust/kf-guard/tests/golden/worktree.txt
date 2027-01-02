@@ -1,0 +1,188 @@
+clean "git status" => pass
+clean "git merge --abort" => pass
+clean "git merge --quit" => pass
+clean "git merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+clean "git merge -m msg feature" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure feature --repo "ROOT/vault"
+clean "git merge" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure <slug> --repo "ROOT/vault"
+clean "git commit -m x" => pass
+clean "git commit -am x" => pass
+clean "git commit --all" => pass
+clean "git commit --message=a" => pass
+clean "git -c a=b commit -m x" => pass
+clean "git --no-pager commit -m x" => pass
+clean "git add -A && git commit -m x" => pass
+clean "git add . && git commit -m x" => pass
+clean "git add --update && git commit -m x" => pass
+clean "git add new.txt && git commit -m x" => pass
+clean "git add -v tracked.txt && git commit -m x" => pass
+clean "git add ../outside.txt && git commit -m x" => pass
+clean "git add knowledge/projects/a/b/SP/TODO/new.md && git commit -m x" => pass
+clean "cd sub && git add ../new.txt && git commit -m x" => pass
+clean "cd -P sub && git commit -am x" => pass
+clean "cd ~ && git commit -am x" => pass
+clean "cd ~/vault && git commit -am x" => pass
+clean "cd && git commit -am x" => pass
+clean "set-location sub; git commit -am x" => pass
+clean "D=$HOME/vault; cd $D && git commit -am x" => pass
+clean "export D=$HOME/vault && cd ${D} && git commit -am x" => pass
+clean "D=$HOME/vault git -C $D commit -am x" => pass
+clean "cd $UNKNOWN && git commit -am x" => pass
+clean "git -C $UNKNOWN merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+clean "D='$HOME/vault'; git -C \"$D\" commit -am x" => pass
+clean "git -C '$HOME/vault' commit -am x" => pass
+clean "git -C ../plain commit -am x" => pass
+clean "sudo git commit -am x" => pass
+clean "git log; echo commit" => pass
+draft "git status" => pass
+draft "git merge --abort" => pass
+draft "git merge --quit" => pass
+draft "git merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+draft "git merge -m msg feature" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure feature --repo "ROOT/vault"
+draft "git merge" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure <slug> --repo "ROOT/vault"
+draft "git commit -m x" => pass
+draft "git commit -am x" => pass
+draft "git commit --all" => pass
+draft "git commit --message=a" => pass
+draft "git -c a=b commit -m x" => pass
+draft "git --no-pager commit -m x" => pass
+draft "git add -A && git commit -m x" => pass
+draft "git add . && git commit -m x" => pass
+draft "git add --update && git commit -m x" => pass
+draft "git add new.txt && git commit -m x" => pass
+draft "git add -v tracked.txt && git commit -m x" => pass
+draft "git add ../outside.txt && git commit -m x" => pass
+draft "git add knowledge/projects/a/b/SP/TODO/new.md && git commit -m x" => pass
+draft "cd sub && git add ../new.txt && git commit -m x" => pass
+draft "cd -P sub && git commit -am x" => pass
+draft "cd ~ && git commit -am x" => pass
+draft "cd ~/vault && git commit -am x" => pass
+draft "cd && git commit -am x" => pass
+draft "set-location sub; git commit -am x" => pass
+draft "D=$HOME/vault; cd $D && git commit -am x" => pass
+draft "export D=$HOME/vault && cd ${D} && git commit -am x" => pass
+draft "D=$HOME/vault git -C $D commit -am x" => pass
+draft "cd $UNKNOWN && git commit -am x" => pass
+draft "git -C $UNKNOWN merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+draft "D='$HOME/vault'; git -C \"$D\" commit -am x" => pass
+draft "git -C '$HOME/vault' commit -am x" => pass
+draft "git -C ../plain commit -am x" => pass
+draft "sudo git commit -am x" => pass
+draft "git log; echo commit" => pass
+Write "tracked.txt" => KF worktree-guard: bloqueado — "tracked.txt" está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure tracked --map "ROOT/vault/tracked.txt" --repo "ROOT/vault"
+Edit "tracked.txt" => KF worktree-guard: bloqueado — "tracked.txt" está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure tracked --map "ROOT/vault/tracked.txt" --repo "ROOT/vault"
+Write "free/x.txt" => pass
+Write "new.txt" => KF worktree-guard: bloqueado — "new.txt" está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure new --map "ROOT/vault/new.txt" --repo "ROOT/vault"
+Write "knowledge/projects/a/b/SP/TODO/new.md" => pass
+Edit "knowledge/projects/a/b/SP/TODO/new.md" => KF worktree-guard: bloqueado — "knowledge/projects/a/b/SP/TODO/new.md" está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure new --map "ROOT/vault/knowledge/projects/a/b/SP/TODO/new.md" --repo "ROOT/vault"
+Write "knowledge/projects/a/b/SP/TODO/old.md" => KF worktree-guard: bloqueado — "knowledge/projects/a/b/SP/TODO/old.md" está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure old --map "ROOT/vault/knowledge/projects/a/b/SP/TODO/old.md" --repo "ROOT/vault"
+Write "knowledge/projects/a/b/SP/TODO/draft.md" => pass
+Edit "knowledge/projects/a/b/SP/TODO/draft.md" => pass
+Read "knowledge/projects/a/b/SP/TODO/draft.md" => KF worktree-guard: bloqueado — "knowledge/projects/a/b/SP/TODO/draft.md" está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure draft --map "ROOT/vault/knowledge/projects/a/b/SP/TODO/draft.md" --repo "ROOT/vault"
+Write "../outside.txt" => pass
+Write "" => pass
+staged-draft "git status" => pass
+staged-draft "git merge --abort" => pass
+staged-draft "git merge --quit" => pass
+staged-draft "git merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+staged-draft "git merge -m msg feature" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure feature --repo "ROOT/vault"
+staged-draft "git merge" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure <slug> --repo "ROOT/vault"
+staged-draft "git commit -m x" => pass
+staged-draft "git commit -am x" => pass
+staged-draft "git commit --all" => pass
+staged-draft "git commit --message=a" => pass
+staged-draft "git -c a=b commit -m x" => pass
+staged-draft "git --no-pager commit -m x" => pass
+staged-draft "git add -A && git commit -m x" => pass
+staged-draft "git add . && git commit -m x" => pass
+staged-draft "git add --update && git commit -m x" => pass
+staged-draft "git add new.txt && git commit -m x" => pass
+staged-draft "git add -v tracked.txt && git commit -m x" => pass
+staged-draft "git add ../outside.txt && git commit -m x" => pass
+staged-draft "git add knowledge/projects/a/b/SP/TODO/new.md && git commit -m x" => pass
+staged-draft "cd sub && git add ../new.txt && git commit -m x" => pass
+staged-draft "cd -P sub && git commit -am x" => pass
+staged-draft "cd ~ && git commit -am x" => pass
+staged-draft "cd ~/vault && git commit -am x" => pass
+staged-draft "cd && git commit -am x" => pass
+staged-draft "set-location sub; git commit -am x" => pass
+staged-draft "D=$HOME/vault; cd $D && git commit -am x" => pass
+staged-draft "export D=$HOME/vault && cd ${D} && git commit -am x" => pass
+staged-draft "D=$HOME/vault git -C $D commit -am x" => pass
+staged-draft "cd $UNKNOWN && git commit -am x" => pass
+staged-draft "git -C $UNKNOWN merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+staged-draft "D='$HOME/vault'; git -C \"$D\" commit -am x" => pass
+staged-draft "git -C '$HOME/vault' commit -am x" => pass
+staged-draft "git -C ../plain commit -am x" => pass
+staged-draft "sudo git commit -am x" => pass
+staged-draft "git log; echo commit" => pass
+staged-free "git status" => pass
+staged-free "git merge --abort" => pass
+staged-free "git merge --quit" => pass
+staged-free "git merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+staged-free "git merge -m msg feature" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure feature --repo "ROOT/vault"
+staged-free "git merge" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure <slug> --repo "ROOT/vault"
+staged-free "git commit -m x" => pass
+staged-free "git commit -am x" => pass
+staged-free "git commit --all" => pass
+staged-free "git commit --message=a" => pass
+staged-free "git -c a=b commit -m x" => pass
+staged-free "git --no-pager commit -m x" => pass
+staged-free "git add -A && git commit -m x" => pass
+staged-free "git add . && git commit -m x" => pass
+staged-free "git add --update && git commit -m x" => pass
+staged-free "git add new.txt && git commit -m x" => pass
+staged-free "git add -v tracked.txt && git commit -m x" => pass
+staged-free "git add ../outside.txt && git commit -m x" => pass
+staged-free "git add knowledge/projects/a/b/SP/TODO/new.md && git commit -m x" => pass
+staged-free "cd sub && git add ../new.txt && git commit -m x" => pass
+staged-free "cd -P sub && git commit -am x" => pass
+staged-free "cd ~ && git commit -am x" => pass
+staged-free "cd ~/vault && git commit -am x" => pass
+staged-free "cd && git commit -am x" => pass
+staged-free "set-location sub; git commit -am x" => pass
+staged-free "D=$HOME/vault; cd $D && git commit -am x" => pass
+staged-free "export D=$HOME/vault && cd ${D} && git commit -am x" => pass
+staged-free "D=$HOME/vault git -C $D commit -am x" => pass
+staged-free "cd $UNKNOWN && git commit -am x" => pass
+staged-free "git -C $UNKNOWN merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+staged-free "D='$HOME/vault'; git -C \"$D\" commit -am x" => pass
+staged-free "git -C '$HOME/vault' commit -am x" => pass
+staged-free "git -C ../plain commit -am x" => pass
+staged-free "sudo git commit -am x" => pass
+staged-free "git log; echo commit" => pass
+dirty "git status" => pass
+dirty "git merge --abort" => pass
+dirty "git merge --quit" => pass
+dirty "git merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+dirty "git merge -m msg feature" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure feature --repo "ROOT/vault"
+dirty "git merge" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure <slug> --repo "ROOT/vault"
+dirty "git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +1) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git commit --all" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git commit --message=a" => KF worktree-guard: bloqueado — o commit (moved.txt +1) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git -c a=b commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +1) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git --no-pager commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +1) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add -A && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +3) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add . && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +3) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add --update && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +3) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add new.txt && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add -v tracked.txt && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add ../outside.txt && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +1) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git add knowledge/projects/a/b/SP/TODO/new.md && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +1) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "cd sub && git add ../new.txt && git commit -m x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "cd -P sub && git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "cd ~ && git commit -am x" => pass
+dirty "cd ~/vault && git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "cd && git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "set-location sub; git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "D=$HOME/vault; cd $D && git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "export D=$HOME/vault && cd ${D} && git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "D=$HOME/vault git -C $D commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "cd $UNKNOWN && git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git -C $UNKNOWN merge agent/topic" => KF worktree-guard: bloqueado — o merge está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree merge topic --repo "ROOT/vault"
+dirty "D='$HOME/vault'; git -C \"$D\" commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git -C '$HOME/vault' commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git -C ../plain commit -am x" => pass
+dirty "sudo git commit -am x" => KF worktree-guard: bloqueado — o commit (moved.txt +2) está no checkout principal de ROOT/vault. Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off. |   Próximo: kf sb-worktree ensure moved --map "ROOT/vault/moved.txt" --repo "ROOT/vault"
+dirty "git log; echo commit" => pass
+off => pass

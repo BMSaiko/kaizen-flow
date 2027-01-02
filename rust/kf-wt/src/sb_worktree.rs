@@ -38,10 +38,7 @@ fn erro<T>(m: impl Into<String>) -> R<T> {
 }
 
 pub(crate) fn sb_git(repo: &Path, args: &[&str]) -> R<String> {
-    let out = kf_git::command_in(repo)
-        .args(args)
-        .output()
-        .map_err(|e| SbError::novo(e.to_string()))?;
+    let out = kf_git::output_in(repo, args).map_err(|e| SbError::novo(e.to_string()))?;
     if !out.status.success() {
         let s = String::from_utf8_lossy(&out.stderr);
         let o = String::from_utf8_lossy(&out.stdout);
@@ -52,7 +49,7 @@ pub(crate) fn sb_git(repo: &Path, args: &[&str]) -> R<String> {
 }
 
 fn git_raw(repo: &Path, args: &[&str]) -> (i32, String, String) {
-    match kf_git::command_in(repo).args(args).output() {
+    match kf_git::output_in(repo, args) {
         Ok(o) => (
             o.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -705,6 +702,16 @@ fn hashed_name(base: &str, slug: &str) -> String {
 
 pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     let root = main_root(repo)?;
+    let slug = match slug.strip_prefix("sb-") {
+        Some(rest)
+            if !rest.is_empty()
+                && is_vault(&root)
+                && find(&root, &resolve_name(&root, slug)?)?.is_none() =>
+        {
+            rest
+        }
+        _ => slug,
+    };
     let name = resolve_name(&root, slug)?;
     if let Some(found) = find(&root, &name)? {
         let key = format!("sbwt.{name}.slug");
@@ -753,6 +760,38 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     sb_git(&root, &["config", &format!("sbwt.{name}.base"), &base])?;
     registar_slug(&root, &name, slug)?;
     Ok(wt)
+}
+
+fn adopt(repo: &Path, slug: &str, message: &str) -> R<String> {
+    let root = main_root(repo)?;
+    if is_vault(&root) {
+        return erro("adopt não se aplica ao vault: usa kf sb-worktree ensure");
+    }
+    let staged = sb_git(
+        &root,
+        &["diff", "--cached", "--name-status", "--no-renames"],
+    )?;
+    if staged.is_empty() {
+        return erro("nada em stage no checkout principal");
+    }
+    if staged.lines().any(|line| !line.starts_with('A')) {
+        return erro("adopt aceita só ficheiros novos; o resto edita-se numa worktree");
+    }
+    let tree = sb_git(&root, &["write-tree"])?;
+    let wt = ensure(&root, slug)?;
+    if sb_git(&wt, &["rev-parse", "HEAD"])? != sb_git(&root, &["rev-parse", "HEAD"])?
+        || !sb_git(&wt, &["status", "--porcelain"])?.is_empty()
+    {
+        return erro(format!("worktree já em uso: {}", wt.display()));
+    }
+    sb_git(&wt, &["read-tree", "-u", "--reset", &tree])?;
+    if let Err(failure) = sb_git(&wt, &["commit", "-q", "-m", message]) {
+        sb_git(&wt, &["read-tree", "-u", "--reset", "HEAD"])?;
+        return Err(failure);
+    }
+    let branch = sb_git(&wt, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    sb_git(&root, &["merge", "--ff-only", &branch])?;
+    Ok(format!("{branch} integrado no checkout principal"))
 }
 
 fn require_wt(repo: &Path, name: &str) -> R<PathBuf> {
@@ -1574,197 +1613,184 @@ fn erro_uso(msg: &str) -> u8 {
 pub fn run(args: &[String]) -> u8 {
     let Some(cmd) = args.first() else {
         eprintln!(
-            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|tmp-prune|report|needs|slug-of|list> ..."
+            "uso: kf sb-worktree <ensure|merge|finish|adopt|clean|clean-all|target-prune|tmp-prune|report|needs|slug-of|list> ..."
         );
         return 2;
     };
     let rest = &args[1..];
     match cmd.as_str() {
-        "target-prune" => {
-            if let Some(root) = cli::valor(rest, "--all") {
-                let days = cli::valor(rest, "--days")
-                    .and_then(|d| d.parse::<u64>().ok())
-                    .unwrap_or(3);
-                let report =
-                    crate::target_prune::prune_all(Path::new(&root), days, cli::tem(rest, "--yes"));
-                println!("{}", report.lines.join("\n"));
-                return 0;
-            }
-            let repo = match cli::valor(rest, "--repo") {
-                Some(r) => PathBuf::from(r),
-                None => {
-                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-                    {
-                        Ok(r) => r,
-                        Err(e) => return erro_uso(&e.0),
-                    }
-                }
-            };
-            let days = cli::valor(rest, "--days")
-                .and_then(|d| d.parse::<u64>().ok())
-                .unwrap_or(3);
-            let report = crate::target_prune::prune(&repo, days, cli::tem(rest, "--yes"));
-            println!("{}", report.lines.join("\n"));
-            0
-        }
-        "tmp-prune" => {
-            let dir = cli::valor(rest, "--dir")
-                .map(PathBuf::from)
-                .unwrap_or_else(std::env::temp_dir);
-            let days = cli::valor(rest, "--days")
-                .and_then(|d| d.parse::<u64>().ok())
-                .unwrap_or(1);
-            let report = crate::tmp_prune::prune(&dir, days, cli::tem(rest, "--yes"));
-            println!("{}", report.lines.join("\n"));
-            0
-        }
-        "needs" => {
-            let falta = needs(&cli::posicionais(rest));
-            println!("{}", falta.join("\n"));
-            if falta.is_empty() {
-                0
-            } else {
-                1
-            }
-        }
-        "slug-of" => {
-            for p in cli::posicionais(rest) {
-                match slug_of(&p) {
-                    Ok(s) => println!("{s}"),
-                    Err(e) => return erro_uso(&e.0),
-                }
-            }
-            0
-        }
-        "report" => {
-            let repo = match cli::valor(rest, "--repo") {
-                Some(r) => PathBuf::from(r),
-                None => {
-                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-                    {
-                        Ok(r) => r,
-                        Err(e) => return erro_uso(&e.0),
-                    }
-                }
-            };
-            let atual =
-                toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))).ok();
-            match report(&repo, atual.as_deref()) {
-                Ok(rows) => {
-                    if cli::tem(rest, "--json") {
-                        let arr: Vec<serde_json::Value> = rows
-                            .iter()
-                            .map(|(slug, path, dec, dirty, ahead, why)| {
-                                serde_json::json!({
-                                    "slug": slug,
-                                    "path": path,
-                                    "decisao": dec,
-                                    "dirty": dirty,
-                                    "ahead": ahead,
-                                    "motivo": why,
-                                })
-                            })
-                            .collect();
-                        println!(
-                            "{}",
-                            serde_json::to_string_pretty(&serde_json::Value::Array(arr))
-                                .unwrap_or_default()
-                        );
-                    } else {
-                        for (slug, _path, dec, _d, _a, why) in &rows {
-                            println!("{slug}: {dec} — {why}");
-                        }
-                    }
-                    0
-                }
-                Err(e) => erro_uso(&e.0),
-            }
-        }
-        "clean-all" => {
-            let yes = cli::tem(rest, "--yes");
-            let repo = match cli::valor(rest, "--repo") {
-                Some(r) => PathBuf::from(r),
-                None => {
-                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-                    {
-                        Ok(r) => r,
-                        Err(e) => return erro_uso(&e.0),
-                    }
-                }
-            };
-            let atual =
-                toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))).ok();
-            match clean_all(&repo, yes, atual.as_deref()) {
-                Ok(lines) => {
-                    println!("{}", lines.join("\n"));
-                    0
-                }
-                Err(e) => erro_uso(&e.0),
-            }
-        }
-        "list" => {
-            let repo = match cli::valor(rest, "--repo") {
-                Some(r) => PathBuf::from(r),
-                None => {
-                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-                    {
-                        Ok(r) => r,
-                        Err(e) => return erro_uso(&e.0),
-                    }
-                }
-            };
-            match list_worktrees(&repo) {
-                Ok(lines) => {
-                    println!("{}", lines.join("\n"));
-                    0
-                }
-                Err(e) => erro_uso(&e.0),
-            }
-        }
-        _ => {
-            let repo = match cli::valor(rest, "--repo") {
-                Some(r) => PathBuf::from(r),
-                None => {
-                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-                    {
-                        Ok(r) => r,
-                        Err(e) => return erro_uso(&e.0),
-                    }
-                }
-            };
-            let tem_map = cli::tem(rest, "--map");
-            let (map_vals, rest_sem_map) = cli::extrair_multi(rest, "--map");
-            let pos = cli::posicionais(&rest_sem_map);
-            if pos.len() != 1 {
-                eprintln!("erro: slug obrigatório");
-                return 2;
-            }
-            let slug = &pos[0];
-            let force = cli::tem(rest, "--force");
-            let res: R<String> = match cmd.as_str() {
-                "ensure" if tem_map => {
-                    let mapvals: Vec<String> = map_vals
-                        .iter()
-                        .flat_map(|m| m.split_whitespace().map(|s| s.to_string()))
-                        .collect();
-                    ensure(&repo, slug).map(|wt| map_paths(&repo, &wt, &mapvals).join("\n"))
-                }
-                "ensure" => ensure(&repo, slug).map(|wt| wt.to_string_lossy().into_owned()),
-                "merge" => merge(&repo, slug, force),
-                "finish" => finish(&repo, slug, force),
-                "clean" => clean(&repo, slug),
-                _ => unreachable!(),
-            };
-            match res {
-                Ok(s) => {
-                    println!("{s}");
-                    0
-                }
-                Err(e) => erro_uso(&e.0),
-            }
-        }
+        "target-prune" => run_target_prune(rest),
+        "tmp-prune" => run_tmp_prune(rest),
+        "needs" => run_needs(rest),
+        "slug-of" => run_slug_of(rest),
+        "report" => with_repo(rest, |repo| run_report(repo, rest)),
+        "clean-all" => with_repo(rest, |repo| run_clean_all(repo, rest)),
+        "list" => with_repo(rest, run_list),
+        _ => with_repo(rest, |repo| run_slug_command(repo, cmd, rest)),
     }
 }
+
+fn current_dir_or_dot() -> PathBuf {
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+fn current_worktree() -> Option<PathBuf> {
+    toplevel(&current_dir_or_dot()).ok()
+}
+
+fn with_repo(rest: &[String], action: impl FnOnce(&Path) -> u8) -> u8 {
+    let repo = match cli::valor(rest, "--repo") {
+        Some(r) => PathBuf::from(r),
+        None => match toplevel(&current_dir_or_dot()) {
+            Ok(r) => r,
+            Err(e) => return erro_uso(&e.0),
+        },
+    };
+    action(&repo)
+}
+
+fn prune_days(rest: &[String], default: u64) -> u64 {
+    cli::valor(rest, "--days")
+        .and_then(|d| d.parse::<u64>().ok())
+        .unwrap_or(default)
+}
+
+fn print_lines(result: R<Vec<String>>) -> u8 {
+    match result {
+        Ok(lines) => {
+            println!("{}", lines.join("\n"));
+            0
+        }
+        Err(e) => erro_uso(&e.0),
+    }
+}
+
+fn run_target_prune(rest: &[String]) -> u8 {
+    if let Some(root) = cli::valor(rest, "--all") {
+        let days = prune_days(rest, 3);
+        let report =
+            crate::target_prune::prune_all(Path::new(&root), days, cli::tem(rest, "--yes"));
+        println!("{}", report.lines.join("\n"));
+        return 0;
+    }
+    with_repo(rest, |repo| {
+        let days = prune_days(rest, 3);
+        let report = crate::target_prune::prune(repo, days, cli::tem(rest, "--yes"));
+        println!("{}", report.lines.join("\n"));
+        0
+    })
+}
+
+fn run_tmp_prune(rest: &[String]) -> u8 {
+    let dir = cli::valor(rest, "--dir")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let days = prune_days(rest, 1);
+    let report = crate::tmp_prune::prune(&dir, days, cli::tem(rest, "--yes"));
+    println!("{}", report.lines.join("\n"));
+    0
+}
+
+fn run_needs(rest: &[String]) -> u8 {
+    let falta = needs(&cli::posicionais(rest));
+    println!("{}", falta.join("\n"));
+    if falta.is_empty() {
+        0
+    } else {
+        1
+    }
+}
+
+fn run_slug_of(rest: &[String]) -> u8 {
+    for p in cli::posicionais(rest) {
+        match slug_of(&p) {
+            Ok(s) => println!("{s}"),
+            Err(e) => return erro_uso(&e.0),
+        }
+    }
+    0
+}
+
+fn run_report(repo: &Path, rest: &[String]) -> u8 {
+    let atual = current_worktree();
+    let rows = match report(repo, atual.as_deref()) {
+        Ok(rows) => rows,
+        Err(e) => return erro_uso(&e.0),
+    };
+    if cli::tem(rest, "--json") {
+        let arr: Vec<serde_json::Value> = rows
+            .iter()
+            .map(|(slug, path, dec, dirty, ahead, why)| {
+                serde_json::json!({
+                    "slug": slug,
+                    "path": path,
+                    "decisao": dec,
+                    "dirty": dirty,
+                    "ahead": ahead,
+                    "motivo": why,
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::Value::Array(arr)).unwrap_or_default()
+        );
+    } else {
+        for (slug, _path, dec, _d, _a, why) in &rows {
+            println!("{slug}: {dec} — {why}");
+        }
+    }
+    0
+}
+
+fn run_clean_all(repo: &Path, rest: &[String]) -> u8 {
+    let yes = cli::tem(rest, "--yes");
+    let atual = current_worktree();
+    print_lines(clean_all(repo, yes, atual.as_deref()))
+}
+
+fn run_list(repo: &Path) -> u8 {
+    print_lines(list_worktrees(repo))
+}
+
+fn run_slug_command(repo: &Path, cmd: &str, rest: &[String]) -> u8 {
+    let tem_map = cli::tem(rest, "--map");
+    let (map_vals, rest_sem_map) = cli::extrair_multi(rest, "--map");
+    let (messages, rest_sem_map) = cli::extrair_multi(&rest_sem_map, "-m");
+    let pos = cli::posicionais(&rest_sem_map);
+    if pos.len() != 1 {
+        eprintln!("erro: slug obrigatório");
+        return 2;
+    }
+    let slug = &pos[0];
+    let force = cli::tem(rest, "--force");
+    let res: R<String> = match cmd {
+        "ensure" if tem_map => {
+            let mapvals: Vec<String> = map_vals
+                .iter()
+                .flat_map(|m| m.split_whitespace().map(|s| s.to_string()))
+                .collect();
+            ensure(repo, slug).map(|wt| map_paths(repo, &wt, &mapvals).join("\n"))
+        }
+        "ensure" => ensure(repo, slug).map(|wt| wt.to_string_lossy().into_owned()),
+        "adopt" => match messages.as_slice() {
+            [message] => adopt(repo, slug, message),
+            _ => erro("adopt precisa de -m \"<mensagem>\""),
+        },
+        "merge" => merge(repo, slug, force),
+        "finish" => finish(repo, slug, force),
+        "clean" => clean(repo, slug),
+        _ => unreachable!(),
+    };
+    match res {
+        Ok(s) => {
+            println!("{s}");
+            0
+        }
+        Err(e) => erro_uso(&e.0),
+    }
+}
+
 #[cfg(test)]
 mod hashed_name_tests {
     #[test]

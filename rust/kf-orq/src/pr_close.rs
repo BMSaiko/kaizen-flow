@@ -271,13 +271,27 @@ fn iso_agora() -> String {
     )
 }
 
+fn anotar_bloqueio(sp: &Path, motivo: &str) -> std::io::Result<()> {
+    let mut texto = std::fs::read_to_string(sp)?;
+    texto.push_str(&format!("\n- Bloqueado {}: {motivo}\n", iso_agora()));
+    std::fs::write(sp, texto)
+}
+
 fn bloquear_nativo(slug: &str, motivo: &str) {
     if slug.is_empty() {
         return;
     }
     let aviso = |e: &str| eprintln!("aviso: bloqueado não registado ({e})");
     let Some(p) = procurar_sp(&sp_root(), slug) else {
-        aviso(&format!("slug desconhecido: {slug}"));
+        let central = kf_sp::sp_resolve::central_sps();
+        match central.iter().find(|s| s.slug == slug) {
+            Some(sp) => {
+                if let Err(e) = anotar_bloqueio(&sp.path, motivo) {
+                    aviso(&e.to_string());
+                }
+            }
+            None => aviso(&format!("slug desconhecido: {slug}")),
+        }
         return;
     };
     let Ok(txt) = std::fs::read_to_string(&p) else {
@@ -327,10 +341,58 @@ fn gh_merge(pr: &str, est: &str, repo: &str) -> (i32, String) {
 
 pub const USO: &str = "uso: kf pr-fechar [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--veredicto VEREDICTO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr\n";
 
-pub fn run(args: &[String]) -> (String, String, i32) {
-    let erro = |m: String| (String::new(), format!("{USO}kf pr-fechar: error: {m}\n"), 2);
-    let (mut pr, mut repo, mut sp, mut aud, mut verdict) = (None, None, None, None, None);
-    let (mut intervalo, mut max_min, mut tentativa, mut max_t) = (60i64, 120i64, 1i64, 3i64);
+struct Args {
+    pr: String,
+    repo: Option<String>,
+    sp: Option<String>,
+    audit_report: Option<String>,
+    verdict: Option<String>,
+    interval: i64,
+    max_minutes: i64,
+    attempt: i64,
+    max_attempts: i64,
+}
+
+fn usage_error(message: String) -> (String, String, i32) {
+    (
+        String::new(),
+        format!("{USO}kf pr-fechar: error: {message}\n"),
+        2,
+    )
+}
+
+fn set_option(args: &mut Args, name: &str, value: &str) -> Result<(), String> {
+    let number = || {
+        value
+            .parse::<i64>()
+            .map_err(|_| format!("argument {name}: invalid int value: '{value}'"))
+    };
+    match name {
+        "--repo" => args.repo = Some(value.to_string()),
+        "--sp" => args.sp = Some(value.to_string()),
+        "--auditoria-relatorio" => args.audit_report = Some(value.to_string()),
+        "--veredicto" => args.verdict = Some(value.to_string()),
+        "--intervalo" => args.interval = number()?,
+        "--max-min" => args.max_minutes = number()?,
+        "--tentativa" => args.attempt = number()?,
+        _ => args.max_attempts = number()?,
+    }
+    Ok(())
+}
+
+fn parse(args: &[String]) -> Result<Args, String> {
+    let mut parsed = Args {
+        pr: String::new(),
+        repo: None,
+        sp: None,
+        audit_report: None,
+        verdict: None,
+        interval: 60,
+        max_minutes: 120,
+        attempt: 1,
+        max_attempts: 3,
+    };
+    let mut pr = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -343,61 +405,44 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             | "--tentativa"
             | "--max-tentativas" => {
                 let Some(v) = it.next() else {
-                    return erro(format!("argument {a}: expected one argument"));
+                    return Err(format!("argument {a}: expected one argument"));
                 };
-                match a.as_str() {
-                    "--repo" => repo = Some(v.clone()),
-                    "--sp" => sp = Some(v.clone()),
-                    "--auditoria-relatorio" => aud = Some(v.clone()),
-                    "--veredicto" => verdict = Some(v.clone()),
-                    _ => {
-                        let Ok(n) = v.parse::<i64>() else {
-                            return erro(format!("argument {a}: invalid int value: '{v}'"));
-                        };
-                        match a.as_str() {
-                            "--intervalo" => intervalo = n,
-                            "--max-min" => max_min = n,
-                            "--tentativa" => tentativa = n,
-                            _ => max_t = n,
-                        }
-                    }
-                }
+                set_option(&mut parsed, a, v)?;
             }
-            x if x.starts_with("--") => return erro(format!("unrecognized arguments: {x}")),
+            x if x.starts_with("--") => return Err(format!("unrecognized arguments: {x}")),
             x => {
                 if pr.is_some() {
-                    return erro(format!("unrecognized arguments: {x}"));
+                    return Err(format!("unrecognized arguments: {x}"));
                 }
                 pr = Some(x.to_string());
             }
         }
     }
-    let Some(pr) = pr else {
-        return erro("the following arguments are required: pr".into());
-    };
-    let r = match pr_ref(&pr) {
-        Ok(r) => r,
-        Err(e) => return (String::new(), format!("{e}\n"), 64),
-    };
-    let repo = repo.unwrap_or_else(|| {
-        std::env::current_dir()
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_else(|_| ".".into())
-    });
-    let cfg = kf_config::ler(Path::new(&repo));
-    let o = Opts {
-        sp: sp.as_deref(),
-        auditoria: aud.as_deref(),
-        verdict: verdict.as_deref(),
-        tentativa,
-        max_tentativas: max_t,
-    };
-    let wo = Opcoes {
-        interval: Duration::from_secs(intervalo.max(10) as u64),
-        max_seconds: (max_min * 60).max(0) as u64,
-        max_falhas: 5,
-        uma_vez: false,
-    };
+    parsed.pr = pr.ok_or("the following arguments are required: pr")?;
+    Ok(parsed)
+}
+
+fn current_repo() -> String {
+    std::env::current_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| ".".into())
+}
+
+fn risk_message(pr: &str, repo: &str) -> Option<String> {
+    let gh = kf_guard::risk::gh_in(repo);
+    match kf_guard::risk::assess(&gh, Some(pr), None) {
+        Ok(found) => found.map(|f| f.message()),
+        Err(e) => Some(format!("cannot check risk paths: {e}")),
+    }
+}
+
+fn close_with_github(
+    pr: &str,
+    repo: &str,
+    cfg: &Map<String, Value>,
+    o: &Opts,
+    wo: &Opcoes,
+) -> (i32, String) {
     let t0 = Instant::now();
     let mut reader = GhReader;
     let mut vigia_reader = GhReader;
@@ -405,7 +450,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         watch(
             p,
             Some(rp),
-            &wo,
+            wo,
             &mut vigia_reader,
             &mut |d| std::thread::sleep(d),
             &mut || t0.elapsed(),
@@ -422,15 +467,36 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         gates: &mut gates,
         bloquear: &mut bloq,
         merge: &mut merge,
-        risk: &mut |pr, repo| {
-            let gh = kf_guard::risk::gh_in(repo);
-            match kf_guard::risk::assess(&gh, Some(pr), None) {
-                Ok(found) => found.map(|f| f.message()),
-                Err(e) => Some(format!("cannot check risk paths: {e}")),
-            }
-        },
+        risk: &mut risk_message,
     };
-    let (rc, msg) = fechar(&r, &repo, &cfg, &o, &mut ef);
+    fechar(pr, repo, cfg, o, &mut ef)
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let a = match parse(args) {
+        Ok(a) => a,
+        Err(message) => return usage_error(message),
+    };
+    let r = match pr_ref(&a.pr) {
+        Ok(r) => r,
+        Err(e) => return (String::new(), format!("{e}\n"), 64),
+    };
+    let repo = a.repo.unwrap_or_else(current_repo);
+    let cfg = kf_config::ler(Path::new(&repo));
+    let o = Opts {
+        sp: a.sp.as_deref(),
+        auditoria: a.audit_report.as_deref(),
+        verdict: a.verdict.as_deref(),
+        tentativa: a.attempt,
+        max_tentativas: a.max_attempts,
+    };
+    let wo = Opcoes {
+        interval: Duration::from_secs(a.interval.max(10) as u64),
+        max_seconds: (a.max_minutes * 60).max(0) as u64,
+        max_falhas: 5,
+        uma_vez: false,
+    };
+    let (rc, msg) = close_with_github(&r, &repo, &cfg, &o, &wo);
     println!("PR {r}: {msg}");
     (String::new(), String::new(), rc)
 }
@@ -859,6 +925,17 @@ mod tests {
         assert_eq!(s.rc, 11);
         assert!(s.merges.is_empty());
         assert!(s.bloqueios[0].1.starts_with("auditar"));
+    }
+
+    #[test]
+    fn block_of_sp_outside_a_queue_is_noted_in_the_sp() {
+        let dir = kf_test::scratch("block_noted");
+        let sp = dir.join("x.md");
+        std::fs::write(&sp, "# x\n").unwrap();
+        anotar_bloqueio(&sp, "risk path").unwrap();
+        let text = std::fs::read_to_string(&sp).unwrap();
+        assert!(text.starts_with("# x\n"), "{text}");
+        assert!(text.contains(": risk path\n"), "{text}");
     }
 
     #[test]

@@ -19,7 +19,7 @@ const EVIDENCE_LINES: usize = 10;
 const EVIDENCE_LINE_CHARS: usize = 300;
 const DEFAULT_MAX_ITER: u32 = 6;
 const MAX_LOG_WAITS: u32 = 5;
-const VIEW_FIELDS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup";
+const VIEW_FIELDS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,headRefName,headRefOid,isCrossRepository";
 
 pub trait Gh {
     fn view(&mut self, pr: &str) -> Result<Value, String>;
@@ -53,12 +53,32 @@ impl RealGh {
         }
         Ok(s.stdout)
     }
+
+    fn branch_head(&self, view: &Value) -> Option<String> {
+        let branch = text(view, "headRefName");
+        let open = text(view, "state").eq_ignore_ascii_case("OPEN");
+        if !open || branch.is_empty() || view["isCrossRepository"] == true {
+            return None;
+        }
+        let repo = self.repo.as_deref().unwrap_or("{owner}/{repo}");
+        let path = format!("repos/{repo}/git/ref/heads/{branch}");
+        let argv = ["gh", "api", &path, "--jq", ".object.sha"];
+        let s = proc::run(&argv, None, Duration::from_secs(120)).ok()?;
+        let sha = s.stdout.trim();
+        let is_sha = sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit());
+        (s.rc == 0 && is_sha).then(|| sha.to_string())
+    }
 }
 
 impl Gh for RealGh {
     fn view(&mut self, pr: &str) -> Result<Value, String> {
         let out = self.exec(&["gh", "pr", "view", pr, "--json", VIEW_FIELDS])?;
-        serde_json::from_str(&out).map_err(|e| format!("invalid JSON: {e}"))
+        let mut view: Value =
+            serde_json::from_str(&out).map_err(|e| format!("invalid JSON: {e}"))?;
+        if let Some(head) = self.branch_head(&view) {
+            view["branchHead"] = json!(head);
+        }
+        Ok(view)
     }
 
     fn history(&mut self) -> Result<Value, String> {
@@ -393,233 +413,291 @@ pub struct Env<'a> {
     pub out: &'a mut dyn FnMut(String),
 }
 
-pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
-    let start = (env.now)();
-    let mut restarted: HashSet<String> = HashSet::new();
-    let mut skip_next: HashSet<String> = HashSet::new();
-    let mut flake_retries: HashMap<String, u32> = HashMap::new();
-    let mut medians: Option<HashMap<String, i64>> = None;
-    let mut gh_failures = 0;
-    let mut iterations: u32 = 0;
-    let mut log_waits = 0;
-    let mut last: Option<String> = None;
-    let mut emit = |env: &mut Env, line: String| {
-        if last.as_deref() != Some(line.as_str()) {
-            (env.out)(line.clone());
-            last = Some(line);
+enum CheckOutcome {
+    AwaitingLog,
+    Rerun,
+    Ended(i32),
+}
+
+struct Watcher<'w, 'e> {
+    pr: &'w str,
+    gh: &'w mut dyn Gh,
+    options: &'w Options,
+    env: &'w mut Env<'e>,
+    start: i64,
+    restarted: HashSet<String>,
+    skip_next: HashSet<String>,
+    flake_retries: HashMap<String, u32>,
+    medians: Option<HashMap<String, i64>>,
+    gh_failures: u32,
+    iterations: u32,
+    log_waits: u32,
+    last: Option<String>,
+}
+
+impl Watcher<'_, '_> {
+    fn emit(&mut self, line: String) {
+        if self.last.as_deref() != Some(line.as_str()) {
+            (self.env.out)(line.clone());
+            self.last = Some(line);
         }
-    };
-    loop {
-        let view = match gh.view(pr) {
-            Ok(v) => {
-                gh_failures = 0;
-                v
-            }
-            Err(e) => {
-                gh_failures += 1;
-                if gh_failures >= MAX_GH_FAILURES {
-                    emit(
-                        env,
-                        event("gh-failed", None, &format!("gave up: {e}"), None),
-                    );
-                    return 4;
+    }
+
+    fn run(&mut self) -> i32 {
+        loop {
+            let view = match self.gh.view(self.pr) {
+                Ok(view) => {
+                    self.gh_failures = 0;
+                    view
                 }
-                (env.sleep)(o.interval);
-                continue;
+                Err(e) => {
+                    if let Some(rc) = self.note_gh_failure(&e) {
+                        return rc;
+                    }
+                    continue;
+                }
+            };
+            if let Some(rc) = self.handle_view(&view) {
+                return rc;
             }
-        };
-        let (state, _) = classify(&view);
-        let mut state = state;
-        let mut failing = failing_checks(&view);
-        let skip = std::mem::take(&mut skip_next);
+            if let Some(rc) = self.check_limits() {
+                return rc;
+            }
+            (self.env.sleep)(self.options.interval);
+        }
+    }
+
+    fn note_gh_failure(&mut self, error: &str) -> Option<i32> {
+        self.gh_failures += 1;
+        if self.gh_failures >= MAX_GH_FAILURES {
+            self.emit(event("gh-failed", None, &format!("gave up: {error}"), None));
+            return Some(4);
+        }
+        (self.env.sleep)(self.options.interval);
+        None
+    }
+
+    fn check_limits(&mut self) -> Option<i32> {
+        if self.options.once {
+            return Some(0);
+        }
+        if (self.env.now)() - self.start >= self.options.max_seconds {
+            self.emit(event("timeout", None, "none", None));
+            return Some(3);
+        }
+        None
+    }
+
+    fn handle_view(&mut self, view: &Value) -> Option<i32> {
+        let head = text(view, "branchHead");
+        if !head.is_empty() && head != text(view, "headRefOid") {
+            self.emit(event("pending", None, "awaiting-head", None));
+            return None;
+        }
+        let (mut state, _) = classify(view);
+        let mut failing = failing_checks(view);
+        let skip = std::mem::take(&mut self.skip_next);
         if state == "erro" {
-            let live: Vec<Failing> = failing
-                .iter()
-                .filter(|f| match f.run.as_ref() {
-                    Some(r) => !skip.contains(r) && !(f.cancelled && restarted.contains(r)),
-                    None => true,
-                })
-                .cloned()
-                .collect();
-            if live.is_empty() {
+            failing = self.live_failures(failing, &skip);
+            if failing.is_empty() {
                 state = "pendente";
             }
-            failing = live;
         }
         if state == "pronto"
-            && has_no_checks(&view)
-            && (env.now)() - start < NO_CHECKS_GRACE_SECS as i64
+            && has_no_checks(view)
+            && (self.env.now)() - self.start < NO_CHECKS_GRACE_SECS as i64
         {
             state = "sem-checks";
         }
         match state {
-            "sem-checks" => {
-                emit(env, event("pending", None, "awaiting-checks", None));
-            }
-            "merged" => {
-                emit(env, event("merged", None, "none", None));
-                return 0;
-            }
-            "closed" => {
-                emit(env, event("closed", None, "none", None));
-                return 2;
-            }
-            "conflito" => {
-                emit(env, event("conflict", None, "none", None));
-                return 6;
-            }
-            "erro" => {
-                let mut retried = false;
-                let mut waiting = false;
-                for f in &failing {
-                    let log = f
-                        .run
-                        .as_deref()
-                        .and_then(|r| gh.log_failed(r).ok())
-                        .unwrap_or_default();
-                    if log.trim().is_empty() && log_waits < MAX_LOG_WAITS {
-                        log_waits += 1;
-                        waiting = true;
-                        emit(env, event("pending", Some(&f.job), "awaiting-log", None));
-                        break;
-                    }
-                    let key = f.run.clone().unwrap_or_else(|| f.job.clone());
-                    let tries = flake_retries.get(&key).copied().unwrap_or(0);
-                    let (class, evidence) = classify_failure(&log, &o.flakes);
-                    if class == Class::Flaky && tries < MAX_FLAKE_RETRIES {
-                        if iterations >= o.max_iter {
-                            emit(
-                                env,
-                                event_ex(
-                                    "stopped",
-                                    Some(&f.job),
-                                    "none",
-                                    Some((class, &evidence)),
-                                    Some("max-iterations"),
-                                ),
-                            );
-                            return 9;
-                        }
-                        if let Some(r) = f.run.as_deref() {
-                            if gh.rerun(r, true).is_ok() {
-                                iterations += 1;
-                                flake_retries.insert(key, tries + 1);
-                                skip_next.insert(r.to_string());
-                                emit(
-                                    env,
-                                    event_ex(
-                                        "pending",
-                                        Some(&f.job),
-                                        "rerun-flake",
-                                        Some((class, &evidence)),
-                                        None,
-                                    ),
-                                );
-                                retried = true;
-                                continue;
-                            }
-                        }
-                    }
-                    let reason = match class {
-                        Class::Real => "real-failure",
-                        Class::Flaky => "flake-retries-exhausted",
-                    };
-                    emit(
-                        env,
-                        event_ex(
-                            "failed",
-                            Some(&f.job),
-                            "none",
-                            Some((class, &evidence)),
-                            Some(reason),
-                        ),
-                    );
-                    return 5;
-                }
-                if !retried && !waiting {
-                    emit(env, event("failed", None, "none", None));
-                    return 5;
-                }
-            }
-            "pronto" => {
-                if !o.merge {
-                    emit(env, event("ready", None, "none", None));
-                    return 0;
-                }
-                if let Ok(list) = gh.worktrees() {
-                    (env.out)(event("ready", None, "worktrees-listed", Some(list.trim())));
-                }
-                return match gh.merge(pr) {
-                    Ok(()) => {
-                        emit(env, event("merged", None, "squash-merge", None));
-                        0
-                    }
-                    Err(e) => {
-                        emit(env, event("merge-failed", None, "none", Some(&e)));
-                        5
-                    }
-                };
-            }
-            "pendente" => {
-                let known = medians.get_or_insert_with(|| {
-                    gh.history()
-                        .map(|h| workflow_medians(&h))
-                        .unwrap_or_default()
-                });
-                let now = (env.now)();
-                let stuck = stuck_checks(&view, known, now, o.threshold_secs);
-                if let Some(s) = stuck.first() {
-                    if restarted.contains(&s.run) {
-                        emit(env, event("infra-stuck", Some(&s.job), "none", None));
-                        return 7;
-                    }
-                    if iterations >= o.max_iter {
-                        emit(
-                            env,
-                            event_ex(
-                                "stopped",
-                                Some(&s.job),
-                                "none",
-                                None,
-                                Some("max-iterations"),
-                            ),
-                        );
-                        return 9;
-                    }
-                    let _ = gh.cancel(&s.run);
-                    match gh.rerun(&s.run, false) {
-                        Ok(()) => {
-                            iterations += 1;
-                            restarted.insert(s.run.clone());
-                            skip_next.insert(s.run.clone());
-                            let why = format!("no progress for {} min", s.elapsed / 60);
-                            emit(
-                                env,
-                                event_ex("pending", Some(&s.job), "cancel-rerun", None, Some(&why)),
-                            );
-                        }
-                        Err(e) => {
-                            emit(env, event("gh-failed", Some(&s.job), &e, None));
-                            return 4;
-                        }
-                    }
-                } else {
-                    emit(env, event("pending", None, "none", None));
-                }
-            }
-            _ => {
-                emit(env, event("pending", None, "awaiting-review", None));
-            }
+            "sem-checks" => self.emit(event("pending", None, "awaiting-checks", None)),
+            "merged" => return Some(self.finish("merged", 0)),
+            "closed" => return Some(self.finish("closed", 2)),
+            "conflito" => return Some(self.finish("conflict", 6)),
+            "erro" => return self.handle_failures(&failing),
+            "pronto" => return Some(self.handle_ready()),
+            "pendente" => return self.handle_pending(view),
+            _ => self.emit(event("pending", None, "awaiting-review", None)),
         }
-        if o.once {
-            return 0;
-        }
-        if (env.now)() - start >= o.max_seconds {
-            emit(env, event("timeout", None, "none", None));
-            return 3;
-        }
-        (env.sleep)(o.interval);
+        None
     }
+
+    fn finish(&mut self, state: &str, rc: i32) -> i32 {
+        self.emit(event(state, None, "none", None));
+        rc
+    }
+
+    fn live_failures(&self, failing: Vec<Failing>, skip: &HashSet<String>) -> Vec<Failing> {
+        failing
+            .into_iter()
+            .filter(|f| match f.run.as_ref() {
+                Some(r) => !skip.contains(r) && !(f.cancelled && self.restarted.contains(r)),
+                None => true,
+            })
+            .collect()
+    }
+
+    fn handle_failures(&mut self, failing: &[Failing]) -> Option<i32> {
+        let mut retried = false;
+        let mut waiting = false;
+        for f in failing {
+            match self.handle_failure(f) {
+                CheckOutcome::AwaitingLog => {
+                    waiting = true;
+                    break;
+                }
+                CheckOutcome::Rerun => retried = true,
+                CheckOutcome::Ended(rc) => return Some(rc),
+            }
+        }
+        if !retried && !waiting {
+            return Some(self.finish("failed", 5));
+        }
+        None
+    }
+
+    fn handle_failure(&mut self, f: &Failing) -> CheckOutcome {
+        let log = f
+            .run
+            .as_deref()
+            .and_then(|r| self.gh.log_failed(r).ok())
+            .unwrap_or_default();
+        if log.trim().is_empty() && self.log_waits < MAX_LOG_WAITS {
+            self.log_waits += 1;
+            self.emit(event("pending", Some(&f.job), "awaiting-log", None));
+            return CheckOutcome::AwaitingLog;
+        }
+        let key = f.run.clone().unwrap_or_else(|| f.job.clone());
+        let tries = self.flake_retries.get(&key).copied().unwrap_or(0);
+        let (class, evidence) = classify_failure(&log, &self.options.flakes);
+        if class == Class::Flaky && tries < MAX_FLAKE_RETRIES {
+            if self.iterations >= self.options.max_iter {
+                return CheckOutcome::Ended(
+                    self.stop_at_iteration_cap(&f.job, Some((class, &evidence))),
+                );
+            }
+            if let Some(r) = f.run.as_deref() {
+                if self.gh.rerun(r, true).is_ok() {
+                    self.iterations += 1;
+                    self.flake_retries.insert(key, tries + 1);
+                    self.skip_next.insert(r.to_string());
+                    self.emit(event_ex(
+                        "pending",
+                        Some(&f.job),
+                        "rerun-flake",
+                        Some((class, &evidence)),
+                        None,
+                    ));
+                    return CheckOutcome::Rerun;
+                }
+            }
+        }
+        let reason = match class {
+            Class::Real => "real-failure",
+            Class::Flaky => "flake-retries-exhausted",
+        };
+        self.emit(event_ex(
+            "failed",
+            Some(&f.job),
+            "none",
+            Some((class, &evidence)),
+            Some(reason),
+        ));
+        CheckOutcome::Ended(5)
+    }
+
+    fn stop_at_iteration_cap(&mut self, job: &str, class: Option<(Class, &str)>) -> i32 {
+        self.emit(event_ex(
+            "stopped",
+            Some(job),
+            "none",
+            class,
+            Some("max-iterations"),
+        ));
+        9
+    }
+
+    fn handle_ready(&mut self) -> i32 {
+        if !self.options.merge {
+            return self.finish("ready", 0);
+        }
+        if let Ok(list) = self.gh.worktrees() {
+            (self.env.out)(event("ready", None, "worktrees-listed", Some(list.trim())));
+        }
+        match self.gh.merge(self.pr) {
+            Ok(()) => {
+                self.emit(event("merged", None, "squash-merge", None));
+                0
+            }
+            Err(e) => {
+                self.emit(event("merge-failed", None, "none", Some(&e)));
+                5
+            }
+        }
+    }
+
+    fn handle_pending(&mut self, view: &Value) -> Option<i32> {
+        let gh = &mut self.gh;
+        let known = self.medians.get_or_insert_with(|| {
+            gh.history()
+                .map(|h| workflow_medians(&h))
+                .unwrap_or_default()
+        });
+        let now = (self.env.now)();
+        let stuck = stuck_checks(view, known, now, self.options.threshold_secs);
+        let Some(s) = stuck.first() else {
+            self.emit(event("pending", None, "none", None));
+            return None;
+        };
+        self.restart_stuck(s)
+    }
+
+    fn restart_stuck(&mut self, s: &Stuck) -> Option<i32> {
+        if self.restarted.contains(&s.run) {
+            self.emit(event("infra-stuck", Some(&s.job), "none", None));
+            return Some(7);
+        }
+        if self.iterations >= self.options.max_iter {
+            return Some(self.stop_at_iteration_cap(&s.job, None));
+        }
+        let _ = self.gh.cancel(&s.run);
+        if let Err(e) = self.gh.rerun(&s.run, false) {
+            self.emit(event("gh-failed", Some(&s.job), &e, None));
+            return Some(4);
+        }
+        self.iterations += 1;
+        self.restarted.insert(s.run.clone());
+        self.skip_next.insert(s.run.clone());
+        let why = format!("no progress for {} min", s.elapsed / 60);
+        self.emit(event_ex(
+            "pending",
+            Some(&s.job),
+            "cancel-rerun",
+            None,
+            Some(&why),
+        ));
+        None
+    }
+}
+
+pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
+    let start = (env.now)();
+    Watcher {
+        pr,
+        gh,
+        options: o,
+        env,
+        start,
+        restarted: HashSet::new(),
+        skip_next: HashSet::new(),
+        flake_retries: HashMap::new(),
+        medians: None,
+        gh_failures: 0,
+        iterations: 0,
+        log_waits: 0,
+        last: None,
+    }
+    .run()
 }
 
 pub struct Lock {

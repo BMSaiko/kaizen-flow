@@ -2,7 +2,7 @@ use crate::hooks;
 use kf_core::pytext::splitlines_keep;
 use kf_engine::{frontmatter_lines, rewrite_fields};
 use kf_sp::chaining::{child_rank, civil_de_dias, listed_children, relocate};
-use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
+use kf_sp::pyargs::{parse as parse_args, Args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, Sp};
 use kf_sp::sp_report::{common_dir, find, git_line, repo_root, sp_root_of};
 use serde_json::{Map, Value};
@@ -346,6 +346,35 @@ pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, S
     Ok(Some((None, line)))
 }
 
+pub fn start_approved(slug: &str, project: Option<&str>) -> Res<bool> {
+    let Some(sp) = kf_sp::sp_resolve::central_sps()
+        .into_iter()
+        .find(|s| s.slug == slug && s.status == "TODO" && project.is_none_or(|p| s.project == p))
+    else {
+        return Ok(false);
+    };
+    let pending = std::fs::read_to_string(&sp.path)
+        .ok()
+        .and_then(|t| kf_sp::frontmatter::parse(&t).ok())
+        .is_none_or(|fm| {
+            kf_sp::sp_approval::pending(fm.texto("date"), fm.texto("aprovado"), fm.texto("origem"))
+        });
+    if pending {
+        return Err(format!("not approved (kf sp-aprovar {slug} --verificar)"));
+    }
+    let args = [slug, "--start", "--project", &sp.project].map(String::from);
+    let (output, error, rc) = run(&args);
+    if rc == 0 {
+        return Ok(true);
+    }
+    let reason = if error.trim().is_empty() {
+        output
+    } else {
+        error
+    };
+    Err(reason.trim().to_string())
+}
+
 pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<String> {
     let mut warnings = String::new();
     let out =
@@ -604,38 +633,110 @@ fn normalize(sps: &[Sp], reference: &str) -> String {
     kf_sp::sp_summary::normalize_ref(sps, reference)
 }
 
+fn move_doc(a: &Args, tipo: &str) -> (String, String, i32) {
+    let slug = a.posicionais.first().cloned();
+    let dest = a.posicionais.get(1).cloned();
+    if slug.is_none()
+        || dest.is_none()
+        || a.flag("start")
+        || a.flag("next")
+        || a.get("project").is_some()
+    {
+        return usage_error(
+            "--tipo dr|dp exige <slug> <todo|doing|done> e não aceita --start, --next nem --project",
+        );
+    }
+    let mut doc_args = vec![
+        tipo.to_string(),
+        slug.unwrap_or_default(),
+        dest.unwrap_or_default(),
+    ];
+    if let Some(r) = a.get("root") {
+        doc_args.extend(["--root".to_string(), r.to_string()]);
+    }
+    kf_doc::run_move(&doc_args)
+}
+
+fn resolve_env(explicit_root: Option<PathBuf>) -> Option<Env> {
+    let repo = match &explicit_root {
+        Some(r) => Some(PathBuf::from(git_line(
+            r,
+            &["rev-parse", "--show-toplevel"],
+        )))
+        .filter(|t| !t.as_os_str().is_empty())
+        .unwrap_or_else(|| r.clone()),
+        None => repo_root()?,
+    };
+    if explicit_root.is_some() {
+        eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff");
+    }
+    let root = explicit_root.unwrap_or_else(|| sp_root_of(&repo));
+    Some(Env { root, repo })
+}
+
+fn slug_and_dest(a: &Args) -> Option<(String, String)> {
+    let mut slug = a.posicionais.first().cloned();
+    let mut dest = a.posicionais.get(1).cloned();
+    if let Some(opt) = a.get("slug") {
+        dest = dest.or(slug);
+        slug = Some(opt.to_string());
+    }
+    if a.flag("start") && dest.is_none() {
+        dest = Some("doing".to_string());
+    }
+    Some((slug?, dest?))
+}
+
+fn fail(message: String) -> (String, String, i32) {
+    (String::new(), format!("erro: {message}\n"), 1)
+}
+
+fn start_sp(env: &Env, slug: &str, a: &Args, dest: &str) -> (String, String, i32) {
+    if dest.to_lowercase() != "doing" || a.flag("next") {
+        return fail("--start não se combina com outro destino nem com --next".into());
+    }
+    let project = a.get("project");
+    let diff = diff_warning(&env.root, slug, project.unwrap_or(""));
+    match start(env, slug, project) {
+        Ok(out) => {
+            let mut err: Vec<String> = diff;
+            err.extend(close_warnings(slug, project.unwrap_or("")));
+            (
+                format!("{out}\n"),
+                err.iter().map(|l| format!("{l}\n")).collect(),
+                0,
+            )
+        }
+        Err(e) => fail(e),
+    }
+}
+
+fn move_or_advance(env: &Env, slug: &str, a: &Args, dest: &str) -> (String, String, i32) {
+    let project = a.get("project");
+    let result = if a.flag("next") {
+        if dest.to_lowercase() != "done" {
+            return fail(format!(
+                "--next só se usa com 'done'; corre kf sp-move {slug} done --next"
+            ));
+        }
+        advance(env, slug, project)
+    } else {
+        move_sp(env, slug, dest, project)
+    };
+    match result {
+        Ok(out) => (format!("{out}\n"), String::new(), 0),
+        Err(e) => fail(e),
+    }
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt {
-            nome: "slug",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "project",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "next",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "start",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "tipo",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "root",
-            valor: true,
-            obrigatoria: false,
-        },
+        Opt::value("slug"),
+        Opt::value("project"),
+        Opt::switch("next"),
+        Opt::switch("start"),
+        Opt::value("tipo"),
+        Opt::value("root"),
     ];
     let a = match parse_args(args, &opts, &["slug", "dest"], 0, 2) {
         Ok(a) => a,
@@ -648,91 +749,22 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "argument --tipo: invalid choice: '{tipo}' (choose from 'sp', 'dr', 'dp')"
         ));
     }
-    let (start_flag, next_flag) = (a.flag("start"), a.flag("next"));
-    let mut slug = a.posicionais.first().cloned();
-    let mut dest = a.posicionais.get(1).cloned();
     if tipo != "sp" {
-        if slug.is_none() || dest.is_none() || start_flag || next_flag || a.get("project").is_some()
-        {
-            return usage_error("--tipo dr|dp exige <slug> <todo|doing|done> e não aceita --start, --next nem --project");
-        }
-        let mut doc_args = vec![
-            tipo.to_string(),
-            slug.unwrap_or_default(),
-            dest.unwrap_or_default(),
-        ];
-        if let Some(r) = a.get("root") {
-            doc_args.extend(["--root".to_string(), r.to_string()]);
-        }
-        return kf_doc::run_move(&doc_args);
+        return move_doc(&a, tipo);
     }
-    let explicit_root = a.get("root").map(PathBuf::from);
-    let repo = match &explicit_root {
-        Some(r) => Some(PathBuf::from(git_line(
-            r,
-            &["rev-parse", "--show-toplevel"],
-        )))
-        .filter(|t| !t.as_os_str().is_empty())
-        .unwrap_or_else(|| r.clone()),
-        None => match repo_root() {
-            Some(t) => t,
-            None => {
-                return (
-                    "kf sp-move: not inside a git repository (use --root)\n".to_string(),
-                    String::new(),
-                    1,
-                )
-            }
-        },
+    let Some(env) = resolve_env(a.get("root").map(PathBuf::from)) else {
+        return (
+            "kf sp-move: not inside a git repository (use --root)\n".to_string(),
+            String::new(),
+            1,
+        );
     };
-    let root = explicit_root.clone().unwrap_or_else(|| sp_root_of(&repo));
-    if explicit_root.is_some() {
-        eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff");
-    }
-    if let Some(opt) = a.get("slug") {
-        dest = dest.or(slug);
-        slug = Some(opt.to_string());
-    }
-    if start_flag && dest.is_none() {
-        dest = Some("doing".to_string());
-    }
-    let (Some(slug), Some(dest)) = (slug, dest) else {
+    let Some((slug, dest)) = slug_and_dest(&a) else {
         return usage_error("falta o slug (posicional ou --slug); ver kf sp-list");
     };
     let slug = normalize(&kf_sp::sp_resolve::central_sps(), &slug);
-    let env = Env { root, repo };
-    let project = a.get("project");
-    let fail = |m: String| (String::new(), format!("erro: {m}\n"), 1);
-    if start_flag {
-        if dest.to_lowercase() != "doing" || next_flag {
-            return fail("--start não se combina com outro destino nem com --next".into());
-        }
-        let diff = diff_warning(&env.root, &slug, project.unwrap_or(""));
-        return match start(&env, &slug, project) {
-            Ok(out) => {
-                let mut err: Vec<String> = diff;
-                err.extend(close_warnings(&slug, project.unwrap_or("")));
-                (
-                    format!("{out}\n"),
-                    err.iter().map(|l| format!("{l}\n")).collect(),
-                    0,
-                )
-            }
-            Err(e) => fail(e),
-        };
+    if a.flag("start") {
+        return start_sp(&env, &slug, &a, &dest);
     }
-    let result = if next_flag {
-        if dest.to_lowercase() != "done" {
-            return fail(format!(
-                "--next só se usa com 'done'; corre kf sp-move {slug} done --next"
-            ));
-        }
-        advance(&env, &slug, project)
-    } else {
-        move_sp(&env, &slug, &dest, project)
-    };
-    match result {
-        Ok(out) => (format!("{out}\n"), String::new(), 0),
-        Err(e) => fail(e),
-    }
+    move_or_advance(&env, &slug, &a, &dest)
 }

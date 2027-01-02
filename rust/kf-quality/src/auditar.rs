@@ -1420,133 +1420,169 @@ fn run_checklist(args: &[String]) -> (String, String, i32) {
     }
 }
 
-fn run_ciclo(args: &[String]) -> (String, String, i32) {
-    let a = match parse_args(
+struct Cycle {
+    state_path: String,
+    findings_path: String,
+    max: i64,
+    create_sps: bool,
+    project: Option<String>,
+    prefix: String,
+    root: String,
+    files: Option<Vec<String>>,
+}
+
+fn parse_cycle(args: &[String]) -> Result<Cycle, String> {
+    let a = parse_args(
         args,
         &["achados", "max", "project", "prefixo", "raiz"],
         &["ficheiros"],
         &["criar-sps"],
-    ) {
-        Ok(a) => a,
-        Err(e) => return usage_error(&e),
-    };
-    let Some(estado_path) = a.positional.first().cloned() else {
-        return usage_error("the following arguments are required: estado");
+    )?;
+    let Some(state_path) = a.positional.first().cloned() else {
+        return Err("the following arguments are required: estado".into());
     };
     if a.positional.len() > 1 {
-        return usage_error(&format!(
+        return Err(format!(
             "unrecognized arguments: {}",
             a.positional[1..].join(" ")
         ));
     }
-    let Some(achados_path) = a.one("achados").cloned() else {
-        return usage_error("the following arguments are required: --achados");
+    let Some(findings_path) = a.one("achados").cloned() else {
+        return Err("the following arguments are required: --achados".into());
     };
-    let maximo: i64 = match a.one("max") {
+    let max: i64 = match a.one("max") {
         None => 3,
-        Some(raw) => match raw.parse() {
-            Ok(n) => n,
-            Err(_) => return usage_error(&format!("argument --max: invalid int value: '{raw}'")),
-        },
+        Some(raw) => raw
+            .parse()
+            .map_err(|_| format!("argument --max: invalid int value: '{raw}'"))?,
     };
-    let criar = a.flags.contains("criar-sps");
+    let create_sps = a.flags.contains("criar-sps");
     let project = a.one("project").cloned();
-    if criar && project.is_none() {
-        return usage_error("--criar-sps exige --project");
+    if create_sps && project.is_none() {
+        return Err("--criar-sps exige --project".into());
     }
-    let prefixo = a
-        .one("prefixo")
-        .cloned()
-        .unwrap_or_else(|| "auditar".into());
-    let raiz = a.one("raiz").cloned().unwrap_or_else(|| ".".into());
-    let ep = Path::new(&estado_path);
-    let mut estado = if ep.exists() {
-        let texto = match std::fs::read(ep)
-            .ok()
-            .and_then(|b| String::from_utf8(b).ok())
-        {
-            Some(t) => t,
-            None => {
-                return (
-                    String::new(),
-                    format!("auditar: {estado_path}: ilegível\n"),
-                    1,
-                )
-            }
-        };
-        match pyjson::parse(&universal_newlines(&texto)) {
-            Ok(j @ J::Obj(_)) => j,
-            Ok(_) => J::Obj(Vec::new()),
-            Err(e) => {
-                return (
-                    String::new(),
-                    format!("auditar: {estado_path}: JSON inválido: {}\n", e.msg),
-                    1,
-                )
-            }
-        }
-    } else {
-        J::Obj(Vec::new())
+    Ok(Cycle {
+        state_path,
+        findings_path,
+        max,
+        create_sps,
+        project,
+        prefix: a
+            .one("prefixo")
+            .cloned()
+            .unwrap_or_else(|| "auditar".into()),
+        root: a.one("raiz").cloned().unwrap_or_else(|| ".".into()),
+        files: a.vals.get("ficheiros").cloned(),
+    })
+}
+
+fn load_state(path: &str) -> Result<J, String> {
+    let ep = Path::new(path);
+    if !ep.exists() {
+        return Ok(J::Obj(Vec::new()));
+    }
+    let Some(text) = std::fs::read(ep)
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+    else {
+        return Err(format!("auditar: {path}: ilegível\n"));
     };
-    if let Some(J::Str(v)) = estado.get("veredicto") {
-        if v == "APROVADO" || v == "ESCALAR" {
-            let nome = ep
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            let rc = if v == "APROVADO" { 0 } else { 2 };
-            return (
-                format!("{v} (ciclo já terminado; apagar {nome} para recomeçar)\n"),
-                String::new(),
-                rc,
-            );
-        }
+    match pyjson::parse(&universal_newlines(&text)) {
+        Ok(j @ J::Obj(_)) => Ok(j),
+        Ok(_) => Ok(J::Obj(Vec::new())),
+        Err(e) => Err(format!("auditar: {path}: JSON inválido: {}\n", e.msg)),
     }
-    let mut rever: Option<Vec<String>> = None;
-    if let Some(fs) = a.vals.get("ficheiros") {
-        let novos = hashes(&raiz, fs);
-        let antes = estado.get("hashes").cloned();
-        let mut lista: Vec<String> = match &antes {
-            None => novos.iter().map(|(f, _)| f.clone()).collect(),
-            Some(old) => novos
-                .iter()
-                .filter(|(f, h)| old.get(f) != Some(&J::Str(h.clone())))
-                .map(|(f, _)| f.clone())
-                .collect(),
-        };
-        lista.sort();
-        rever = Some(lista);
-        estado.set(
-            "hashes",
-            J::Obj(novos.into_iter().map(|(f, h)| (f, J::Str(h))).collect()),
-        );
+}
+
+fn finished_cycle(state: &J, path: &str) -> Option<(String, String, i32)> {
+    let Some(J::Str(v)) = state.get("veredicto") else {
+        return None;
+    };
+    if v != "APROVADO" && v != "ESCALAR" {
+        return None;
     }
-    let pend = match ler_achados(&achados_path) {
+    let name = Path::new(path)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let rc = if v == "APROVADO" { 0 } else { 2 };
+    Some((
+        format!("{v} (ciclo já terminado; apagar {name} para recomeçar)\n"),
+        String::new(),
+        rc,
+    ))
+}
+
+fn files_to_review(estado: &mut J, raiz: &str, fs: &[String]) -> Vec<String> {
+    let novos = hashes(raiz, fs);
+    let antes = estado.get("hashes").cloned();
+    let mut lista: Vec<String> = match &antes {
+        None => novos.iter().map(|(f, _)| f.clone()).collect(),
+        Some(old) => novos
+            .iter()
+            .filter(|(f, h)| old.get(f) != Some(&J::Str(h.clone())))
+            .map(|(f, _)| f.clone())
+            .collect(),
+    };
+    lista.sort();
+    estado.set(
+        "hashes",
+        J::Obj(novos.into_iter().map(|(f, h)| (f, J::Str(h))).collect()),
+    );
+    lista
+}
+
+fn record_review(state: &mut J, review: &[String]) {
+    let Some(J::Arr(mut history)) = state.get("historico").cloned() else {
+        return;
+    };
+    if let Some(J::Obj(last)) = history.last_mut() {
+        last.push((
+            "rever".into(),
+            J::Arr(review.iter().map(|x| J::Str(x.clone())).collect()),
+        ));
+    }
+    state.set("historico", J::Arr(history));
+}
+
+fn run_ciclo(args: &[String]) -> (String, String, i32) {
+    let cycle = match parse_cycle(args) {
+        Ok(c) => c,
+        Err(e) => return usage_error(&e),
+    };
+    let mut estado = match load_state(&cycle.state_path) {
+        Ok(s) => s,
+        Err(e) => return (String::new(), e, 1),
+    };
+    if let Some(done) = finished_cycle(&estado, &cycle.state_path) {
+        return done;
+    }
+    let review = cycle
+        .files
+        .as_ref()
+        .map(|fs| files_to_review(&mut estado, &cycle.root, fs));
+    let pend = match ler_achados(&cycle.findings_path) {
         Ok(p) => p,
         Err(e) => return (String::new(), format!("{e}\n"), 1),
     };
-    let (ver, bloq) = decidir(&mut estado, &pend, maximo);
-    if let Some(r) = &rever {
-        if let Some(J::Arr(h)) = estado.get("historico").cloned() {
-            let mut h = h;
-            if let Some(J::Obj(last)) = h.last_mut() {
-                last.push((
-                    "rever".into(),
-                    J::Arr(r.iter().map(|x| J::Str(x.clone())).collect()),
-                ));
-            }
-            estado.set("historico", J::Arr(h));
-        }
+    let (ver, bloq) = decidir(&mut estado, &pend, cycle.max);
+    if let Some(r) = &review {
+        record_review(&mut estado, r);
     }
-    if let Err(e) = std::fs::write(ep, pyjson::dump(&estado)) {
-        return (String::new(), format!("auditar: {estado_path}: {e}\n"), 1);
+    if let Err(e) = std::fs::write(&cycle.state_path, pyjson::dump(&estado)) {
+        return (
+            String::new(),
+            format!("auditar: {}: {e}\n", cycle.state_path),
+            1,
+        );
     }
     let iteracao = match estado.get("iteracao") {
         Some(J::Num(n)) => n.clone(),
         _ => "0".into(),
     };
     let mut out = format!(
-        "{ver} (iteração {iteracao}/{maximo}, {} bloqueantes)\n",
+        "{ver} (iteração {iteracao}/{}, {} bloqueantes)\n",
+        cycle.max,
         bloq.len()
     );
     for b in &bloq {
@@ -1556,7 +1592,7 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         }
         out.push('\n');
     }
-    if let Some(r) = &rever {
+    if let Some(r) = &review {
         let txt = if r.is_empty() {
             "(nada alterado)".to_string()
         } else {
@@ -1564,15 +1600,15 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         };
         out += &format!("Rever só: {txt}\n");
     }
-    if ver == "CORRIGIR" && criar {
+    if ver == "CORRIGIR" && cycle.create_sps {
         let itens: Vec<(String, String)> = bloq
             .iter()
             .map(|b| ("ciclo".to_string(), b.onde.clone()))
             .collect();
         for (slug, ok) in criar_sps(
             &itens,
-            project.as_deref().unwrap_or(""),
-            &format!("{prefixo}-{iteracao}"),
+            cycle.project.as_deref().unwrap_or(""),
+            &format!("{}-{iteracao}", cycle.prefix),
         ) {
             out += &format!("SP {slug}: {}\n", if ok { "criado" } else { "falhou" });
         }

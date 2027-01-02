@@ -66,7 +66,9 @@ fn doing_sp_of(here: &Path, sp: Option<&str>, origin: Origin) -> Result<String, 
     found.dedup();
     match (found.as_slice(), wanted) {
         ([slug], _) => Ok(slug.clone()),
-        ([], Some(w)) => Err(format!("SP {w} is not in Doing for this checkout")),
+        ([], Some(w)) => Err(format!(
+            "SP {w} is not in Doing for this checkout; if it is in TODO: kf sp-move {w} --start"
+        )),
         ([], None) => Err("no SP in Doing for this checkout".into()),
         (many, _) => Err(format!(
             "several SPs in Doing for this repository: {}",
@@ -106,7 +108,7 @@ pub fn covers_branch(root: &Path, base: &str) -> Result<(), String> {
         .and_then(|d| d.get("ramo_principal"))
         .and_then(|b| b.as_str())
         .filter(|b| !b.is_empty())
-        .unwrap_or("main");
+        .map_or_else(|| kf_git::default_branch(&here), str::to_string);
     let remote = format!("origin/{main}");
     let fork = |other: &str| {
         kf_git::stdout_in(&here, &["merge-base", other, "HEAD"]).map(|s| s.trim().to_string())
@@ -124,6 +126,22 @@ pub fn covers_branch(root: &Path, base: &str) -> Result<(), String> {
             "base {base} leaves out commits of this branch; use --base {remote}"
         ))
     }
+}
+
+pub fn code_changed(root: &Path) -> bool {
+    let Some(here) = toplevel(root) else {
+        return false;
+    };
+    let config = kf_config::ler(&here);
+    let main = config
+        .get("desenvolvimento")
+        .and_then(|d| d.get("ramo_principal"))
+        .and_then(|b| b.as_str())
+        .filter(|b| !b.is_empty())
+        .map_or_else(|| kf_git::default_branch(&here), str::to_string);
+    let range = format!("origin/{main}...HEAD");
+    kf_git::stdout_in(&here, &["diff", "--name-only", &range])
+        .is_some_and(|files| files.lines().any(|f| !f.ends_with(".md")))
 }
 
 pub fn not_recorded(command: &str, reason: &str) -> String {

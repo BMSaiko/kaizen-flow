@@ -1,0 +1,834 @@
+## sb-worktree --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+erro: No such file or directory (os error 2)
+
+## rule --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf rule prove <commit> [--rule lint:ID|ast-grep:ID|test:PATH] [--rules-at REF] [--repo DIR]
+
+## herdr --kf-unknown-flag
+rc=1
+[stdout]
+{"ok":false,"code":"unknown_method","message":"--kf-unknown-flag"}
+[stderr]
+
+## version --kf-unknown-flag
+rc=0
+[stdout]
+{"version": "<version>"}
+[stderr]
+
+## context-budget --kf-unknown-flag
+rc=0
+[stdout]
+fonte | bytes | carregado
+CLAUDE.md | 0 | sempre
+AGENTS.md | 0 | sempre
+MEMORY.md | 0 | sempre
+descrições das skills | 0 | sempre
+TOTAL | 0 | limite 15360
+[stderr]
+
+## da-stop --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf da-stop: opção desconhecida: --kf-unknown-flag
+
+## context-guard --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf context-guard: opção não suportada: --kf-unknown-flag
+
+## sp-validate --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+--kf-unknown-flag: erro de leitura (FileNotFoundError)
+
+## sp-validate-hook --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## skills-mirror --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## sp-escalao --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-escalao [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {baixo,medio,alto}] --horas HORAS [--escalao {pequena,media,grande}]
+kf sp-escalao: error: the following arguments are required: --project, --slug, --ficheiros, --horas
+
+## sp-janela --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf sp-janela: argumento desconhecido --kf-unknown-flag
+
+## error-log --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf error-log: unknown argument --kf-unknown-flag
+
+## log-resumo --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf log-resumo: unknown argument --kf-unknown-flag
+usage: kf log-resumo [--file PATH] [--lines N]
+
+## auto-commit --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf auto-commit: argumento inesperado: --kf-unknown-flag
+
+## sp-list --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-list [-h] [--tree-closed SLUG] [--sort {priority,created,status}] [--reverse] [--project PROJECT] [--status {todo,doing}] [--all] [--flat] [--tudo] [--tree] [--tipo {sp,dr,dp}] [--repo REPO] [--root ROOT] [--json]
+kf sp-list: error: unrecognized arguments: --kf-unknown-flag
+
+## catalog --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf catalog [-h] [--check] [--json] [--no-run] [--file FILE] [--root ROOT] [{report,render}]
+kf catalog: error: unrecognized arguments: --kf-unknown-flag
+
+## docs-spec --kf-unknown-flag
+rc=0
+[stdout]
+agents	AGENTS.md	minimo
+claude	CLAUDE.md	minimo
+config	kaizen.config.json	minimo
+pr-template	.github/pull_request_template.md	minimo
+feature-map	docs/feature-map.md	padrao
+adr	docs/adr/README.md	padrao
+scope	docs/scope.md	padrao
+development	docs/development.md	padrao
+git-workflow	docs/git-workflow.md	padrao
+glossary	docs/glossary.md	padrao
+ci	.github/workflows/ci.yml	padrao
+design	docs/DESIGN.md	padrao
+requirements	docs/requirements.md	completo
+architecture	docs/architecture.md	completo
+decisions	docs/decisions.md	completo
+risks	docs/risks.md	completo
+metrics	docs/metrics.md	completo
+threat-model	docs/threat-model.md	completo
+roadmap	docs/roadmap.md	completo
+diagrams	docs/diagrams/README.md	completo
+deny	deny.toml	completo
+[stderr]
+
+## docs-check --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf docs-check: unknown flag --kf-unknown-flag
+usage: kf docs-check [REPO] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]
+
+## docs-init --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf docs-init: unknown flag --kf-unknown-flag
+usage: kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--design] [--dry-run] [--json]
+
+## init --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+error: unknown argument: --kf-unknown-flag
+
+## doctor --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+EC-046 O quê: <tmp>/--kf-unknown-flag is not a directory
+  Porquê: doctor checks the install inside a project folder
+  Estado guardado: nothing changed
+  Próximo: `kf doctor <project folder>`
+
+## status --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+EC-057 O quê: <tmp>/--kf-unknown-flag has no kaizen installed
+  Porquê: status lists the SPs of the project where `kf init` ran
+  Estado guardado: nothing changed
+  Próximo: `kf init --kf-unknown-flag` installs kaizen there
+
+## demo --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+error: unknown arguments: --kf-unknown-flag (usage: kf demo [--keep])
+
+## privacy-audit --kf-unknown-flag
+rc=0
+[stdout]
+audit: 0 hits
+[stderr]
+
+## feature-map --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf feature-map: expected the subcommand check
+usage: kf feature-map check [REPO] [--json] [--changed BASE] [--hook]
+
+## bottlenecks --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf bottlenecks [--since YYYY-MM-DD] [--dir DIR] [--json] [--allowlist] [--candidates [--threshold N] [--sps DIR] [--date YYYY-MM-DD]] (got --kf-unknown-flag)
+
+## wait --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf wait: unknown condition --kf-unknown-flag
+usage: kf wait <file|gone|pid|pr|cmd> <target> [--timeout S] [--interval S] [--repo OWNER/REPO]
+  file <path>       until the path exists
+  gone <path>       until the path no longer exists
+  pid <pid>         until the process exits
+  pr <number>       until all PR checks finish (rc 1 if any fails, rc 124 with pending count on timeout)
+  cmd -- <argv...>  until the command exits 0
+rc: 0 met, 1 failed, 2 usage, 124 timeout
+
+## inflight --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf inflight <record|clear|report>
+
+## usage --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+unrecognized arguments: --kf-unknown-flag
+
+## report --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+unrecognized arguments: --kf-unknown-flag
+
+## sp-resumo --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-resumo [-h] [--project PROJECT] slug
+kf sp-resumo: error: the following arguments are required: slug
+
+## sp-gates --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-gates [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]
+                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]
+                   [path]
+kf sp-gates: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-gates-parse --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+--kf-unknown-flag: erro de leitura (FileNotFoundError)
+
+## sp-forbidden --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## sp-aprovar --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-aprovar [-h] [--programa] [--rondas RONDAS] [--verificar] [--project PROJECT] slug
+kf sp-aprovar: error: the following arguments are required: slug
+
+## sp-execucao --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-execucao [-h] [--project PROJECT] slug [sequencial|paralelo]
+kf sp-execucao: error: the following arguments are required: slug
+
+## sp-new --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf sp-new: --kf-unknown-flag sem valor
+
+## sp-provas --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-provas [-h] [--project PROJECT] [--root ROOT] [--base BASE]
+                    [--cwd CWD] [--imagem IMAGEM] [--tipo TIPO]
+                    [--legenda LEGENDA] [--validar PROVAS_JSON] [--ui]
+                    [slug]
+kf sp-provas: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-prova --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-prova [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome
+kf sp-prova: error: the following arguments are required: nome, --arquivo
+
+## sp-report --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp
+kf sp-report: error: the following arguments are required: sp
+
+## sp-estado --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-estado [-h] [--project PROJECT] [--msg MSG] [--fila FILA] [--root ROOT] [--listar] [--json] [--todas] [--migrar] [--antigo ANTIGO] [sp] [estado]
+kf sp-estado: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-journal --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--aplicar] [--cmd CMD] [--rc N] [--ref REF] [--evidencia E] [-n N] {passo,fim,estado,lista,ver,limpar,revertido,skip,done,evidencia} [nome]
+nota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.
+exemplos:
+  kf sp-journal passo da/p1      abre o passo e fecha o anterior
+  kf sp-journal fim              fecha o passo aberto
+  kf sp-journal estado           JSON fixo; correr retomar.comando
+  kf sp-journal done --fase F --evidencia E   regista fase sem comando provador
+  kf sp-journal evidencia --fase F --cmd C --rc N --ref R   regista a prova de uma fase
+  kf sp-journal lista | ver -n 5 | limpar [--aplicar]
+quando usar: revertido = depois de desfazer um passo não idempotente.
+rc: 0 ok, 2 uso, 3 não encontrado.
+kf sp-journal: error: the following arguments are required: comando
+use: kf sp-journal --help
+
+## next --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf next [-h] [--json] [sp]
+kf next: error: unrecognized arguments: --kf-unknown-flag
+
+## fase-check --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf fase-check [-h] --slug SLUG [--raiz RAIZ] [--sp FILE]
+kf fase-check: error: the following arguments are required: --slug
+
+## sp-tempos --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-tempos [--raiz RAIZ] [--json]
+argumento desconhecido: --kf-unknown-flag
+
+## sp-preflight --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-preflight [-h] [--repo REPO] [--ramo RAMO] [--sem-orfao] [--fix] [--json] [slug]
+kf sp-preflight: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-resume --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]
+kf sp-resume: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-metricas --kf-unknown-flag
+rc=2
+[stdout]
+Regista uma linha por SP fechado.
+
+Destino: knowledge/infra/reports/sp-metricas.md do vault que contém o SP; SP central: `reportsRoot` do kaizen.config.json da pasta de dados, senão reports/sp-metricas.md nessa pasta.
+
+Colunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).
+Custo: transcripts do Claude; cada resposta conta para o último SP citado pelo user ou por uma chamada de ferramenta (n/d sem transcripts).
+Reflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).
+Chamado por kf sp-move ao fechar.
+
+Uso: kf sp-metricas <ficheiro-sp-em-Done>
+     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)
+     kf sp-metricas --excecoes  (SPs fechados com --sem-fases e percentagem sobre os Done)
+     kf sp-metricas --reprocessar <AAAA-MM-DD>  (recalcula custo, gates e fases dos Done desde a data)
+rc: 0 ok, 2 erro de uso
+
+[stderr]
+
+## sp-arquivar --kf-unknown-flag
+rc=1
+[stdout]
+erro: flag desconhecida --kf-unknown-flag
+usage: kf sp-arquivar SP [SP...] [--project P] [--root VAULT] [--apply] [-h]
+move SPs Done nomeados (slug ou ficheiro, com ou sem .md) da central (KF_SP_ROOT) para <vault>/_archive/sps/<projeto>/<ficheiro>.md.
+default é dry-run; --apply move. --project estreita a procura a um projeto. Destino existente salta com aviso.
+[stderr]
+
+## pane --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+no pane backend: run inside herdr, or set `"painelBackend": "background"` in kaizen.config.json (processes without a graphical terminal)
+
+## sp-fechar --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases MOTIVO] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [--check] [slug]
+--check: corre todas as verificações do fecho sem escrever no SP e termina em READY (rc 0) ou BLOCKED (rc 1)
+nota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.
+kf sp-fechar: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-reflect --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-reflect [-h] --sp SLUG --fase FASE --causa CAUSA [--patch FILE] [--repo DIR]
+Applies PATCH (git apply) in the worktree and records one line in `## Reflect`; without --patch records `sem patch`. A cause seen twice without a patch is flagged `recorrente` (never blocks).
+kf sp-reflect: error: unrecognized arguments: --kf-unknown-flag
+
+## sp-move --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-move [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--start] [--tipo {sp,dr,dp}] [--root ROOT] [slug] [todo|doing|done]
+nota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff.
+kf sp-move: error: unrecognized arguments: --kf-unknown-flag
+
+## plan-validate --kf-unknown-flag
+rc=2
+[stdout]
+Valida um `_PLAN_*.md` do DP: frontmatter, 2-7 fases, cada fase com Done when, Gate e Risco.
+
+Uso:
+  kf plan-validate <plano.md>          # rc 0 = válido, 1 = erros (um por linha)
+  kf plan-validate <plano.md> --gates  # imprime os gates como bloco `gates:` do SP
+rc: 0 válido, 1 há erros, 2 número de argumentos errado
+
+[stderr]
+
+## config --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf config <leitor|all> --repo <dir> [--project P] [--ramo R] --json
+
+## engine --kf-unknown-flag
+rc=2
+[stdout]
+{"v":1,"erro":"kf engine: comando desconhecido: --kf-unknown-flag"}
+[stderr]
+kf engine: comando desconhecido: --kf-unknown-flag
+
+## modelos --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+config não encontrada: <tmp>/.claude/modelos.json
+
+## disco --kf-unknown-flag
+rc=2
+[stdout]
+{"v":1,"erro":"uso: kf disco <dono|ler-json|guardar|lock tomar|libertar|renovar> ... --json"}
+[stderr]
+uso: kf disco <dono|ler-json|guardar|lock tomar|libertar|renovar> ... --json
+
+## doc-list --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf doc: unrecognized arguments: --kf-unknown-flag
+
+## doc-move --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf doc: unrecognized arguments: --kf-unknown-flag
+
+## sp-organize --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf sp-organize: argumento desconhecido: --kf-unknown-flag
+
+## quality --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+error: unrecognized arguments: --kf-unknown-flag
+
+## quality-ratchet --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf quality-ratchet: unrecognized arguments: --kf-unknown-flag
+
+## ship-testes-guard --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+error: unrecognized arguments: --kf-unknown-flag
+
+## ship-proof --kf-unknown-flag
+rc=64
+[stdout]
+[stderr]
+erro: argumento '--kf-unknown-flag'
+usage: kf ship-proof [--root DIR]
+fails when a Done SP of a code repo has no merged PR in its Report
+
+## 1000x --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]
+       kf 1000x speed record --out F [--runs N] [--hyperfine CMD] --cmd NAME=COMMAND ...
+       kf 1000x speed compare --baseline F --current F [--tolerance PCT]
+       kf 1000x prune plan --crate C --bin B --spec S --baseline F
+       kf 1000x prune gate --step NAME=COMMAND ... --before-lines N --after-lines N [--dir DIR]
+       kf 1000x prop <check --registry FILE --root DIR|guard --root DIR --rev REV>
+       kf 1000x prove check --registry FILE --root DIR [--run-kani] [--cargo CMD]
+       kf 1000x corpus <record|diff> [--bin B] [--spec S] [--out F] [--baseline F]
+
+## eval --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf eval: unknown argument --kf-unknown-flag
+usage: kf eval <skill> [--modelos a,b] [--juiz m] [--dry-run] [--json] [--repo DIR]
+       kf eval --ativacao [skill] [--modelos m] [--jobs N] [--repeat N] [--dry-run] [--repo DIR]
+       kf eval run --ref A --ref B [--ruido 0.2] [--repeat N] [--orcamento USD] [--modelos m] [--tarefa a,b] [--dry-run] [--json]
+       kf eval guard --base REF [--repo DIR]
+
+## auditar --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf auditar [--repo R] [--modo rapido|normal|total] [--base REF] [--sp SP.md] [--no-baseline | --baseline F] [--criar-sps --project P [--prefixo S]] [--relatorio F]
+     kf auditar ciclo <estado.json> --achados F [--max 3] [--criar-sps --project P] [--prefixo S] [--ficheiros F... [--raiz D]]
+     kf auditar checklist <codigo|ui|docs>
+Modos: rapido = linhas adicionadas; normal = ficheiros alterados por inteiro; total = todo o repo.
+rc: 0 sem achados confirmados (suspeitas não contam), 1 com achados.
+kf auditar: error: unrecognized arguments: --kf-unknown-flag
+
+## michi-checkpoint --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf michi-checkpoint: error: unrecognized arguments: --kf-unknown-flag
+
+## secret-scan --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf secret-scan [--staged|--pre-push|--range <a..b>|--install]
+
+## env-scrub --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf env-scrub -- <command> [args]
+
+## guard --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## push-guard --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## gate --kf-unknown-flag
+rc=64
+[stdout]
+[stderr]
+uso: kf gate --full [--repo <dir>] | kf gate --mutate <sp> [--budget <s>] [--json]
+
+## link --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf link: argumento inválido: --kf-unknown-flag
+
+## kf-painel-hook --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## painel --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf painel {estado|vivo|parado}
+  estado <estado> [--motivo T] [--slug S] [--root R]
+  vivo [--slug S] [--root R]
+  parado [--slug S] [--root R]
+
+## pr-corpo --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf pr-corpo [-h] [--veredicto VEREDICTO] [--auditoria AUDITORIA]
+                   [--repo REPO]
+                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]
+                   [--url-base URL_BASE] [--criar] [--dry-run]
+                   sp
+kf pr-corpo: error: the following arguments are required: sp
+
+## pr-fechar --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf pr-fechar [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--veredicto VEREDICTO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr
+kf pr-fechar: error: unrecognized arguments: --kf-unknown-flag
+
+## ship --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf ship <pr> [--repo DIR] [--sp SLUG]
+
+Watches CI with kf ci-watch and, only when it ends green, runs kf pr-fechar.
+
+## hooks --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf hooks fire [-h] [--slug SLUG] [--project PROJECT] [--de DE]
+                     [--para PARA] [--path PATH]
+                     [--phase {all,pre,post}]
+                     event
+kf hooks fire: error: the following arguments are required: cmd
+
+## release --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+error: unrecognized arguments: --kf-unknown-flag
+
+## release-gate --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf release-gate (link|backup|notes --url BASE) [--repo DIR]
+
+## self-update --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf self-update [--slug S] [--repo PATH] [--dry-run]
+
+## tab-title --kf-unknown-flag
+rc=0
+[stdout]
+/rename kf-unknown-flag
+[stderr]
+
+## pr-watch --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf pr-watch [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--uma-vez] pr
+kf pr-watch: error: unrecognized arguments: --kf-unknown-flag
+
+## ci-watch --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf ci-watch <pr> [--once] [--merge] [--threshold-min N] [--interval S] [--max-min M] [--max-iter N] [--repo OWNER/REPO] [--flakes FILE]
+
+classes: REAL (stop at once, reason real-failure) | FLAKY (matches flakes.toml, rerun up to 2 times per job)
+stop reasons: real-failure, flake-retries-exhausted, max-iterations (default 6 cancel/rerun actions)
+ci-watch: unrecognized argument --kf-unknown-flag
+
+## test --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf test: unexpected argument: --kf-unknown-flag
+
+## parity --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+falta --rs
+
+## neutralidade --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf neutralidade [--root DIR] [--write-baseline]
+
+## ask-guard --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## ask-loop-block --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## avisos-hook --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## skill-fase-aviso --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## slow-cmd --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+kf slow-cmd: invalid input: EOF while parsing a value at line 1 column 0
+
+## handoff-resume --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## handoff --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf handoff --write --slug <slug> --file <body.md> [--dir D] | --launch <file> [--auto] [--allow-stalled] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --wait <file> | --precompact [--slug <slug>] | --stats [--days N]
+erro: argumento desconhecido: --kf-unknown-flag
+
+## sp-handoff --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--allow-stalled] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--estrito]
+erro: argumento desconhecido: --kf-unknown-flag
+
+## sp-loop --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check|wait} ...
+  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]
+  next | status | resume | stop | check
+  fail <slug> [--reason <text>] [--block]
+  unblock <slug>
+  add <slug>[,<slug>...] | add --sps a,b
+  finish
+  list
+  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)
+  wait --delay N (arm a wakeup marker; check stays silent until it expires)
+  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)
+common flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>
+kf sp-loop: error: invalid choice: '--kf-unknown-flag'
+
+## sp-autor --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+error: unrecognized arguments: --kf-unknown-flag
+uso: kf sp-autor --sp SP.md [--semente FILE] | --lote MANIFEST | --consume FILE | --avisar SLUG [--sp SP.md] | --fechar SLUG [--atual] [--papel P] [--cwd D] [--backend B] [--modelos F] [--max-espera N] [--dry-run] [--sem-aviso-janela]
+
+## loop-handoff --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D] [--allow-stalled]
+erro: argumento desconhecido: --kf-unknown-flag
+
+## phase-guard --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## sp-close-guard --kf-unknown-flag
+rc=0
+[stdout]
+[stderr]
+
+## links-check --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf links-check: argumento inválido: --kf-unknown-flag
+uso: kf links-check [--root DIR] [--json]
+
+## loop-state --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf loop-state {set,get,clear,adotar,ativos,log,tentativa,lock,unlock} ...
+kf loop-state: error: invalid choice: '--kf-unknown-flag'
+
+## wt-curator --kf-unknown-flag
+rc=1
+[stdout]
+[stderr]
+erro: git rev-parse --show-toplevel: No such file or directory (os error 2)
+
+## notes-hook --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf notes-hook --hook [--stamp PATH] [--repo DIR]
+
+## pendentes --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+erro: git rev-parse --path-format=absolute --git-common-dir: No such file or directory (os error 2)
+
+## closeout --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf closeout: unknown argument: --kf-unknown-flag
+usage: kf closeout [--repo DIR]...
+
+Read-only end-of-session check: git state, open PRs and CI, SPs in Doing,
+worktrees, agent branches, stashes and COMMIT_*.md files.
+exit codes: 0 everything closed, 1 something open or not checked, 2 usage error
+
+## perguntar --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+argumento desconhecido: --kf-unknown-flag
+uso: kf perguntar --pergunta T --opcao A --opcao B [--recomendada A] [--default A] [--multipla] [--auto] [--esperar]
+
+## resposta --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+uso: kf resposta <valor> [--id ID] | --ler [--id ID] | --listar
+
+## perf --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+kf perf: unknown flag: --kf-unknown-flag
+

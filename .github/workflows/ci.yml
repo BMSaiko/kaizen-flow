@@ -9,9 +9,15 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  tests:
+  rules:
+    uses: ./.github/workflows/bug-rules.yml
+  shard:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
@@ -22,9 +28,17 @@ jobs:
           workspaces: rust
           shared-key: tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo nextest run --manifest-path rust/Cargo.toml
+      - run: npm install --global @ast-grep/cli@0.51.1
+      - run: cargo nextest run --manifest-path rust/Cargo.toml --partition count:${{ matrix.shard }}/2
         env:
           KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
+  tests:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.shard.result }}" = success
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15

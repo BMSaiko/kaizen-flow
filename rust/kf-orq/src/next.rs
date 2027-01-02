@@ -399,6 +399,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("{USAGE}kf next: error: {e}\n"), 2),
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let _reads = kf_git::cache_reads();
     match next(a.posicionais.first().map(String::as_str), &cwd) {
         Ok(step) if a.flag("json") => (format!("{}\n", step.to_json()), String::new(), 0),
         Ok(step) => (step.to_text(), String::new(), 0),

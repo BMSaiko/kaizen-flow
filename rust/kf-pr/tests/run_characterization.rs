@@ -86,6 +86,13 @@ fn pr_corpo_characterization() {
     std::env::set_var("FAKE_LOG", env.dir.path());
     std::env::set_var("FAKE_BRANCHES", "  origin/main\n");
 
+    writes_every_section(&env);
+    creates_only_after_the_privacy_audit(&env);
+    refuses_without_authorization_or_a_clear_base(&env);
+    lists_proofs_and_drops_attribution(&env);
+}
+
+fn writes_every_section(env: &Env) {
     let (out, _, rc) = env.run(env.sp("auto", "APROVADO", ""), &[]);
     assert_eq!(rc, 0);
     for t in [
@@ -100,8 +107,10 @@ fn pr_corpo_characterization() {
         assert!(out.contains(t), "missing {t}");
     }
     assert!(!out.contains('{') && !out.contains("Co-Authored-By"));
+}
 
-    reset_log(&env);
+fn creates_only_after_the_privacy_audit(env: &Env) {
+    reset_log(env);
     let (_, _, rc) = env.run(
         env.sp("auto", "APROVADO", ""),
         &["--criar", "--base", "main"],
@@ -112,7 +121,7 @@ fn pr_corpo_characterization() {
     assert!(!gh.contains("Co-Authored-By"));
     assert!(env.log("kf.log").trim().ends_with("privacy-audit ."));
 
-    reset_log(&env);
+    reset_log(env);
     let repo = env.kaizen_repo();
     std::env::set_var("FAKE_KF_RC", "1");
     let (_, err, rc) = env.run(
@@ -124,7 +133,7 @@ fn pr_corpo_characterization() {
     assert!(env.log("kf.log").trim().ends_with("privacy-audit ."));
     assert!(env.log("gh.log").is_empty());
 
-    reset_log(&env);
+    reset_log(env);
     std::env::set_var("FAKE_KF_RC", "0");
     let (_, _, rc) = env.run(
         env.sp("auto", "APROVADO", ""),
@@ -132,8 +141,10 @@ fn pr_corpo_characterization() {
     );
     assert_eq!(rc, 0);
     assert!(env.log("gh.log").starts_with("pr create"));
+}
 
-    reset_log(&env);
+fn refuses_without_authorization_or_a_clear_base(env: &Env) {
+    reset_log(env);
     assert_eq!(
         env.run(
             env.sp("pergunta", "APROVADO", ""),
@@ -174,7 +185,9 @@ fn pr_corpo_characterization() {
     assert!(err.contains("base ambígua"));
     assert!(env.log("gh.log").is_empty());
     std::env::set_var("FAKE_BRANCHES", "  origin/main\n");
+}
 
+fn lists_proofs_and_drops_attribution(env: &Env) {
     let extra = "\nVer proofs/dry-run.txt\n";
     let mut args = env.sp("auto", "APROVADO", extra);
     let sp = fs::read_to_string(&args[0])
@@ -242,4 +255,30 @@ fn pr_body_draws_the_diagram_once_and_has_no_unreachable_images() {
         body.contains("- ran it") && !body.contains("g.svg"),
         "{body}"
     );
+}
+
+#[test]
+fn unreadable_inputs_stop_with_rc1() {
+    let dir = tempfile::tempdir().unwrap();
+    let sp = dir.path().join("sp.md");
+    std::fs::write(&sp, "---\nslug: demo\n---\n").unwrap();
+    let bad = dir.path().join("bad.json");
+    std::fs::write(&bad, "not json").unwrap();
+    let missing = dir.path().join("missing");
+    let (sp, bad, missing) = (
+        sp.to_str().unwrap(),
+        bad.to_str().unwrap(),
+        missing.to_str().unwrap(),
+    );
+    for args in [
+        vec![missing],
+        vec![sp, "--veredicto", bad],
+        vec![sp, "--veredicto", missing],
+        vec![sp, "--auditoria", missing],
+    ] {
+        let args: Vec<String> = args.into_iter().map(str::to_string).collect();
+        let (out, err, rc) = kf_pr::run(&args);
+        assert_eq!((out.as_str(), rc), ("", 1), "{args:?} {err}");
+        assert!(err.starts_with("ERRO: "), "{err}");
+    }
 }

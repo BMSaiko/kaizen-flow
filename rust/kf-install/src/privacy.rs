@@ -123,9 +123,18 @@ fn is_ssh_remote(line: &str, m: regex::Match) -> bool {
     scp_path || line[..m.start()].ends_with("ssh://")
 }
 
+fn is_reserved_domain(address: &str) -> bool {
+    address.rsplit('.').next().is_some_and(|tld| {
+        ["test", "invalid", "localhost", "example"]
+            .iter()
+            .any(|reserved| tld.eq_ignore_ascii_case(reserved))
+    })
+}
+
 fn matches(name: &str, re: &Regex, line: &str) -> bool {
     if name == "email" {
-        re.find_iter(line).any(|m| !is_ssh_remote(line, m))
+        re.find_iter(line)
+            .any(|m| !is_ssh_remote(line, m) && !is_reserved_domain(m.as_str()))
     } else {
         re.is_match(line)
     }
@@ -287,6 +296,15 @@ mod tests {
         )]);
         let expected: Vec<String> = (1..=5).map(|i| format!("a.md:{i}:email")).collect();
         assert_eq!(names(&d), expected);
+    }
+
+    #[test]
+    fn reserved_test_domains_are_not_personal_emails() {
+        let d = dir_with(&[(
+            "a.md",
+            "e2e@example.test x@host.invalid y@box.localhost z@acme.EXAMPLE\nreal@testing.com a@test.pt e2e@example.test me@example.com\n",
+        )]);
+        assert_eq!(names(&d), vec!["a.md:2:email"]);
     }
 
     #[test]

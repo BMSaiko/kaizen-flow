@@ -15,152 +15,155 @@ pub struct Program {
     pub off: usize,
 }
 
-#[expect(
-    unused_assignments,
-    reason = "the token macros reset their state on the final flush"
-)]
+#[derive(Default)]
+struct Lexer {
+    chars: Vec<char>,
+    cmds: Vec<Cmd>,
+    toks: Vec<String>,
+    literal: HashSet<usize>,
+    cur: String,
+    has: bool,
+    single_quoted_var: bool,
+    heredocs: Vec<String>,
+}
+
+impl Lexer {
+    fn end_token(&mut self) {
+        if self.has {
+            if self.single_quoted_var {
+                self.literal.insert(self.toks.len());
+            }
+            self.toks.push(std::mem::take(&mut self.cur));
+        }
+        self.cur.clear();
+        self.has = false;
+        self.single_quoted_var = false;
+    }
+
+    fn end_command(&mut self) {
+        self.end_token();
+        if !self.toks.is_empty() {
+            self.cmds.push(Cmd {
+                toks: std::mem::take(&mut self.toks),
+                literal: std::mem::take(&mut self.literal),
+            });
+        }
+        self.toks.clear();
+        self.literal.clear();
+    }
+
+    fn single_quoted(&mut self, start: usize) -> usize {
+        let n = self.chars.len();
+        let end = (start + 1..n).find(|&j| self.chars[j] == '\'').unwrap_or(n);
+        let lit: String = self.chars[start + 1..end.min(n)].iter().collect();
+        if lit.contains('$') {
+            self.single_quoted_var = true;
+        }
+        self.cur.push_str(&lit);
+        self.has = true;
+        end + 1
+    }
+
+    fn double_quoted(&mut self, start: usize) -> usize {
+        let n = self.chars.len();
+        let mut j = start + 1;
+        while j < n && self.chars[j] != '"' {
+            if self.chars[j] == '\\' && j + 1 < n && "\"\\$`".contains(self.chars[j + 1]) {
+                j += 1;
+            }
+            self.cur.push(self.chars[j]);
+            j += 1;
+        }
+        self.has = true;
+        j + 1
+    }
+
+    fn heredoc_word(&mut self, start: usize) -> usize {
+        let c = &self.chars;
+        let mut j = start + 2;
+        if c.get(j) == Some(&'-') {
+            j += 1;
+        }
+        while matches!(c.get(j), Some(' ') | Some('\t')) {
+            j += 1;
+        }
+        let quote = c.get(j).copied().filter(|q| matches!(q, '\'' | '"'));
+        if quote.is_some() {
+            j += 1;
+        }
+        let mut word = String::new();
+        while j < c.len() && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
+            word.push(c[j]);
+            j += 1;
+        }
+        if quote.is_some() && c.get(j).copied() == quote {
+            j += 1;
+        }
+        if !word.is_empty() {
+            self.heredocs.push(word);
+        }
+        j
+    }
+
+    fn skip_heredoc_bodies(&mut self, mut i: usize) -> usize {
+        let n = self.chars.len();
+        for word in std::mem::take(&mut self.heredocs) {
+            while i < n {
+                let e = (i..n).find(|&j| self.chars[j] == '\n');
+                let line: String = self.chars[i..e.unwrap_or(n)].iter().collect();
+                i = e.map_or(n, |e| e + 1);
+                if line.trim() == word {
+                    break;
+                }
+            }
+        }
+        i
+    }
+
+    fn step(&mut self, i: usize) -> usize {
+        let ch = self.chars[i];
+        let next = self.chars.get(i + 1).copied();
+        match ch {
+            '\'' => self.single_quoted(i),
+            '"' => self.double_quoted(i),
+            '\\' if next == Some('\n') => i + 2,
+            '<' if next == Some('<') && self.chars.get(i + 2) != Some(&'<') => self.heredoc_word(i),
+            '\n' => {
+                self.end_command();
+                self.skip_heredoc_bodies(i + 1)
+            }
+            '$' if next == Some('(') => {
+                self.end_command();
+                i + 2
+            }
+            ';' | '|' | '&' | '(' | ')' | '`' => {
+                self.end_command();
+                i + 1
+            }
+            ' ' | '\t' | '\r' => {
+                self.end_token();
+                i + 1
+            }
+            _ => {
+                self.cur.push(ch);
+                self.has = true;
+                i + 1
+            }
+        }
+    }
+}
+
 pub fn tokenize(cmd: &str) -> Vec<Cmd> {
-    let c: Vec<char> = cmd.chars().collect();
-    let n = c.len();
-    let mut cmds: Vec<Cmd> = Vec::new();
-    let mut toks: Vec<String> = Vec::new();
-    let mut literal: HashSet<usize> = HashSet::new();
-    let mut cur = String::new();
-    let mut has = false;
-    let mut sq = false;
-    let mut heredocs: Vec<String> = Vec::new();
+    let mut lexer = Lexer {
+        chars: cmd.chars().collect(),
+        ..Lexer::default()
+    };
     let mut i = 0;
-
-    macro_rules! push_tok {
-        () => {
-            if has {
-                if sq {
-                    literal.insert(toks.len());
-                }
-                toks.push(std::mem::take(&mut cur));
-            }
-            cur.clear();
-            has = false;
-            sq = false;
-        };
+    while i < lexer.chars.len() {
+        i = lexer.step(i);
     }
-    macro_rules! push_cmd {
-        () => {
-            push_tok!();
-            if !toks.is_empty() {
-                cmds.push(Cmd {
-                    toks: std::mem::take(&mut toks),
-                    literal: std::mem::take(&mut literal),
-                });
-            }
-            toks.clear();
-            literal.clear();
-        };
-    }
-
-    while i < n {
-        let ch = c[i];
-        if ch == '\'' {
-            let end = (i + 1..n).find(|&j| c[j] == '\'').unwrap_or(n);
-            let lit: String = c[i + 1..end.min(n)].iter().collect();
-            if lit.contains('$') {
-                sq = true;
-            }
-            cur.push_str(&lit);
-            has = true;
-            i = end + 1;
-            continue;
-        }
-        if ch == '"' {
-            let mut j = i + 1;
-            let mut s = String::new();
-            while j < n && c[j] != '"' {
-                if c[j] == '\\' && j + 1 < n && "\"\\$`".contains(c[j + 1]) {
-                    s.push(c[j + 1]);
-                    j += 2;
-                } else {
-                    s.push(c[j]);
-                    j += 1;
-                }
-            }
-            cur.push_str(&s);
-            has = true;
-            i = j + 1;
-            continue;
-        }
-        if ch == '\\' && c.get(i + 1) == Some(&'\n') {
-            i += 2;
-            continue;
-        }
-        if ch == '<' && c.get(i + 1) == Some(&'<') && c.get(i + 2) != Some(&'<') {
-            let mut j = i + 2;
-            if c.get(j) == Some(&'-') {
-                j += 1;
-            }
-            while matches!(c.get(j), Some(' ') | Some('\t')) {
-                j += 1;
-            }
-            let q = match c.get(j) {
-                Some(&'\'') => Some('\''),
-                Some(&'"') => Some('"'),
-                _ => None,
-            };
-            if q.is_some() {
-                j += 1;
-            }
-            let mut w = String::new();
-            while j < n && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
-                w.push(c[j]);
-                j += 1;
-            }
-            if let Some(q) = q {
-                if c.get(j) == Some(&q) {
-                    j += 1;
-                }
-            }
-            if !w.is_empty() {
-                heredocs.push(w);
-            }
-            i = j;
-            continue;
-        }
-        if ch == '\n' {
-            push_cmd!();
-            i += 1;
-            while !heredocs.is_empty() {
-                let w = heredocs.remove(0);
-                while i < n {
-                    let e = (i..n).find(|&j| c[j] == '\n');
-                    let line: String = c[i..e.unwrap_or(n)].iter().collect();
-                    i = e.map_or(n, |e| e + 1);
-                    if line.trim() == w {
-                        break;
-                    }
-                }
-            }
-            continue;
-        }
-        if ch == '$' && c.get(i + 1) == Some(&'(') {
-            push_cmd!();
-            i += 2;
-            continue;
-        }
-        if matches!(ch, ';' | '|' | '&' | '(' | ')' | '`') {
-            push_cmd!();
-            i += 1;
-            continue;
-        }
-        if matches!(ch, ' ' | '\t' | '\r') {
-            push_tok!();
-            i += 1;
-            continue;
-        }
-        cur.push(ch);
-        has = true;
-        i += 1;
-    }
-    push_cmd!();
-    cmds
+    lexer.end_command();
+    lexer.cmds
 }
 
 const WRAPPERS: [&str; 10] = [
@@ -674,117 +677,140 @@ fn new_branch(args: &[String]) -> Option<String> {
     })
 }
 
-fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
-    let mut base = cwd.to_string();
-    let mut unresolved = false;
-    let mut vars: HashMap<String, Option<String>> = HashMap::from([
-        ("HOME".to_string(), Some(home())),
-        ("PWD".to_string(), Some(base.clone())),
-    ]);
-    let mut adds: Vec<Add> = Vec::new();
-    for cmd in tokenize(command) {
+struct CommitScan {
+    base: String,
+    unresolved: bool,
+    vars: HashMap<String, Option<String>>,
+    adds: Vec<Add>,
+}
+
+impl CommitScan {
+    fn new(cwd: &str) -> Self {
+        CommitScan {
+            base: cwd.to_string(),
+            unresolved: false,
+            vars: HashMap::from([
+                ("HOME".to_string(), Some(home())),
+                ("PWD".to_string(), Some(cwd.to_string())),
+            ]),
+            adds: Vec::new(),
+        }
+    }
+
+    fn assign(&mut self, cmd: &Cmd, list: &[String], offset: usize) {
+        for (k, t) in list.iter().enumerate() {
+            if let Some(m) = assign_re().captures(t) {
+                let literal = cmd.literal.contains(&(offset + k));
+                let v = expand(&m[2], &self.vars, literal);
+                self.vars.insert(m[1].to_string(), v);
+            }
+        }
+    }
+
+    fn arg(&self, cmd: &Cmd, k: usize) -> Option<String> {
+        expand(&cmd.toks[k], &self.vars, cmd.literal.contains(&k))
+    }
+
+    fn change_dir(&mut self, cmd: &Cmd, off: usize) {
+        let Some(k) = cmd.toks[off..].iter().position(|x| !x.starts_with('-')) else {
+            return;
+        };
+        let Some(t) = self.arg(cmd, off + k) else {
+            self.unresolved = true;
+            return;
+        };
+        let t = if t == "~" {
+            home()
+        } else if let Some(r) = t.strip_prefix("~/") {
+            format!("{}/{}", home(), r)
+        } else {
+            t
+        };
+        self.base = resolve(&self.base, &win_drive(&t));
+        self.vars.insert("PWD".to_string(), Some(self.base.clone()));
+    }
+
+    fn git_options(&mut self, cmd: &Cmd, off: usize) -> (String, usize) {
+        let mut dir = self.base.clone();
+        let mut i = off;
         let toks = &cmd.toks;
-        let lit = |k: usize| cmd.literal.contains(&k);
-        let p = program(toks);
-        let off = p.as_ref().map_or(0, |p| p.off);
-        let solo: Option<(&[String], usize)> = match &p {
-            None => Some((&toks[..], 0)),
-            Some(p) if p.name == "export" => Some((&toks[p.off..], off)),
-            _ => None,
-        };
-        if let Some((list, base0)) = solo {
-            for (k, t) in list.iter().enumerate() {
-                if let Some(m) = assign_re().captures(t) {
-                    let v = expand(&m[2], &vars, lit(base0 + k));
-                    vars.insert(m[1].to_string(), v);
-                }
-            }
-            continue;
-        }
-        let Some(p) = p else {
-            continue;
-        };
-        let rest = &toks[p.off..];
-        let arg = |k: usize| expand(&rest[k], &vars, lit(off + k));
-        if p.name == "cd" || p.name == "set-location" {
-            if let Some(k) = rest.iter().position(|x| !x.starts_with('-')) {
-                match arg(k) {
-                    None => unresolved = true,
-                    Some(t) => {
-                        let t = if t == "~" {
-                            home()
-                        } else if let Some(r) = t.strip_prefix("~/") {
-                            format!("{}/{}", home(), r)
-                        } else {
-                            t
-                        };
-                        base = resolve(&base, &win_drive(&t));
-                        vars.insert("PWD".to_string(), Some(base.clone()));
-                    }
-                }
-            }
-            continue;
-        }
-        if p.name != "git" {
-            continue;
-        }
-        let mut dir = base.clone();
-        let mut i = 0;
-        while i < rest.len() && rest[i].starts_with('-') {
-            if rest[i] == "-C" && i + 1 < rest.len() {
-                match arg(i + 1) {
-                    None => unresolved = true,
+        while i < toks.len() && toks[i].starts_with('-') {
+            if toks[i] == "-C" && i + 1 < toks.len() {
+                match self.arg(cmd, i + 1) {
+                    None => self.unresolved = true,
                     Some(t) => dir = resolve(&dir, &win_drive(&t)),
                 }
                 i += 2;
-            } else if rest[i] == "-c" && i + 1 < rest.len() {
+            } else if toks[i] == "-c" && i + 1 < toks.len() {
                 i += 2;
             } else {
                 i += 1;
             }
         }
-        let sub = rest.get(i).map(String::as_str);
-        let tail = rest.get(i + 1..).unwrap_or(&[]);
-        match sub {
+        (dir, i)
+    }
+
+    fn record_adds(&mut self, dir: &str, tail: &[String]) {
+        for t in tail {
+            if matches!(t.as_str(), "." | "-A" | "--all" | "-u" | "--update") {
+                self.adds.push(Add::All);
+            } else if !t.starts_with('-') {
+                self.adds.push(Add::File {
+                    dir: dir.to_string(),
+                    file: t.clone(),
+                });
+            }
+        }
+    }
+
+    fn git_invocation(&mut self, cmd: &Cmd, off: usize) -> Option<CommitHit> {
+        let (dir, i) = self.git_options(cmd, off);
+        let sub = cmd.toks.get(i).map(String::as_str);
+        let tail = cmd.toks.get(i + 1..).unwrap_or(&[]);
+        let (all, merge, source) = match sub {
             Some("add") => {
-                for t in tail {
-                    if matches!(t.as_str(), "." | "-A" | "--all" | "-u" | "--update") {
-                        adds.push(Add::All);
-                    } else if !t.starts_with('-') {
-                        adds.push(Add::File {
-                            dir: dir.clone(),
-                            file: t.clone(),
-                        });
-                    }
-                }
+                self.record_adds(&dir, tail);
+                return None;
             }
             Some("merge") if !tail.iter().any(|t| t == "--abort" || t == "--quit") => {
-                return Some(CommitHit {
-                    dir,
-                    all: false,
-                    merge: true,
-                    source: merge_source(tail),
-                    adds,
-                    unresolved,
-                });
+                (false, true, merge_source(tail))
             }
             Some("commit") => {
                 let all = tail
                     .iter()
                     .any(|t| commit_all_flag(t) && !t.starts_with("--m"));
-                return Some(CommitHit {
-                    dir,
-                    all,
-                    merge: false,
-                    source: None,
-                    adds,
-                    unresolved,
-                });
+                (all, false, None)
             }
+            _ => return None,
+        };
+        Some(CommitHit {
+            dir,
+            all,
+            merge,
+            source,
+            adds: std::mem::take(&mut self.adds),
+            unresolved: self.unresolved,
+        })
+    }
+
+    fn command(&mut self, cmd: &Cmd) -> Option<CommitHit> {
+        let Some(p) = program(&cmd.toks) else {
+            self.assign(cmd, &cmd.toks, 0);
+            return None;
+        };
+        match p.name.as_str() {
+            "export" => self.assign(cmd, &cmd.toks[p.off..], p.off),
+            "cd" | "set-location" => self.change_dir(cmd, p.off),
+            "git" => return self.git_invocation(cmd, p.off),
             _ => {}
         }
+        None
     }
-    None
+}
+
+fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
+    let mut scan = CommitScan::new(cwd);
+    tokenize(command).iter().find_map(|cmd| scan.command(cmd))
 }
 
 pub fn slug_of(file: &str) -> String {
@@ -869,12 +895,8 @@ fn gitq(dir: &str, extra: &[&str]) -> Option<String> {
     git_without_locks(dir, &a)
 }
 
-pub fn check_worktree(input: &Value) -> Option<String> {
-    if std::env::var("KF_WORKTREE_GUARD").as_deref() == Ok("off") {
-        return None;
-    }
-    let ti = input.get("tool_input").cloned().unwrap_or(Value::Null);
-    let cwd = input
+fn event_cwd(input: &Value) -> String {
+    input
         .get("cwd")
         .and_then(Value::as_str)
         .map(String::from)
@@ -882,130 +904,176 @@ pub fn check_worktree(input: &Value) -> Option<String> {
             std::env::current_dir()
                 .map(|d| d.to_string_lossy().into_owned())
                 .unwrap_or_default()
-        });
-    let ctx = Ctx::new();
-    let tool = input.get("tool_name").and_then(Value::as_str).unwrap_or("");
-    if let Some(fp) = ti
-        .get("file_path")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-    {
-        let f = resolve(&cwd, &win_drive(fp));
-        let hit = ctx.main_checkout(&parent_of(&f))?;
-        let rel = relative(&hit.top, &f);
-        let exists = Path::new(&f).exists();
-        let novo = create_only(&rel)
-            && ((tool == "Write" && !exists)
-                || ((tool == "Write" || tool == "Edit")
-                    && exists
-                    && git_without_locks(&hit.top, &["ls-files", "--", &rel]).as_deref()
-                        == Some("")));
-        if !ctx.exc.hit(&rel) && !novo {
-            let next = ensure_cmd(&hit.main, Some(&f));
-            return Some(block_msg(&format!("\"{fp}\""), &hit.main, next, false));
-        }
+        })
+}
+
+fn creates_new_sp(tool: &str, path: &str, rel: &str, top: &str) -> bool {
+    let exists = Path::new(path).exists();
+    create_only(rel)
+        && ((tool == "Write" && !exists)
+            || ((tool == "Write" || tool == "Edit")
+                && exists
+                && git_without_locks(top, &["ls-files", "--", rel]).as_deref() == Some("")))
+}
+
+fn check_file(ctx: &Ctx, tool: &str, cwd: &str, path: &str) -> Option<String> {
+    let f = resolve(cwd, &win_drive(path));
+    let hit = ctx.main_checkout(&parent_of(&f))?;
+    let rel = relative(&hit.top, &f);
+    if ctx.exc.hit(&rel) || creates_new_sp(tool, &f, &rel, &hit.top) {
         return None;
     }
-    let command = ti.get("command").and_then(Value::as_str)?;
-    let c = commit_dir(command, &cwd)?;
+    let next = ensure_cmd(&hit.main, Some(&f));
+    Some(block_msg(&format!("\"{path}\""), &hit.main, next, false))
+}
+
+fn staged_names(dir: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let Some(staged) = gitq(dir, &["diff", "--cached", "--name-status", "-z"]) else {
+        return names;
+    };
+    let mut fields = staged.split('\0');
+    while let Some(status) = fields.next() {
+        if status.is_empty() {
+            continue;
+        }
+        let count = if status.starts_with('R') || status.starts_with('C') {
+            2
+        } else {
+            1
+        };
+        let paths: Vec<&str> = fields.by_ref().take(count).collect();
+        if status == "A" && paths.first().is_some_and(|p| create_only(p)) {
+            continue;
+        }
+        names.extend(paths.iter().map(|s| s.to_string()));
+    }
+    names
+}
+
+fn names_added_by_all(dir: &str) -> Vec<String> {
+    let outs = [
+        gitq(dir, &["diff", "--name-only", "-z"]),
+        gitq(dir, &["ls-files", "--others", "--exclude-standard", "-z"]),
+    ];
+    let mut names = Vec::new();
+    for out in outs.into_iter().flatten() {
+        for n in split_z(&out) {
+            if create_only(&n)
+                && git_without_locks(dir, &["ls-files", "--error-unmatch", &n]).is_none()
+            {
+                continue;
+            }
+            names.push(n);
+        }
+    }
+    names
+}
+
+fn names_added_by_path(dir: &str, top: &str, abs: &str) -> Vec<String> {
+    if relative(top, abs).starts_with("..") {
+        return Vec::new();
+    }
+    let mut names = Vec::new();
+    if let Some(m) = gitq(dir, &["diff", "--name-only", "-z", "--", abs]) {
+        names.extend(split_z(&m));
+    }
+    let untracked = [
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        abs,
+    ];
+    if let Some(o) = gitq(dir, &untracked) {
+        names.extend(split_z(&o).into_iter().filter(|n| !create_only(n)));
+    }
+    names
+}
+
+fn committed_names(commit: &CommitHit, top: &str) -> Vec<String> {
+    let mut names = staged_names(&commit.dir);
+    if commit.all {
+        if let Some(d) = gitq(&commit.dir, &["diff", "--name-only", "-z"]) {
+            names.extend(split_z(&d));
+        }
+    }
+    for add in &commit.adds {
+        names.extend(match add {
+            Add::All => names_added_by_all(&commit.dir),
+            Add::File { dir, file } => {
+                let abs = resolve(dir, &win_drive(file));
+                names_added_by_path(&commit.dir, top, &abs)
+            }
+        });
+    }
+    names
+}
+
+fn only_new_staged(commit: &CommitHit, main: &str) -> bool {
+    if commit.all || !commit.adds.is_empty() || Path::new(main).join("scripts/sb.py").exists() {
+        return false;
+    }
+    gitq(
+        &commit.dir,
+        &["diff", "--cached", "--name-status", "--no-renames"],
+    )
+    .is_some_and(|out| !out.trim().is_empty() && out.trim().lines().all(|l| l.starts_with('A')))
+}
+
+fn check_commit(ctx: &Ctx, cwd: &str, command: &str) -> Option<String> {
+    let c = commit_dir(command, cwd)?;
     let hit = ctx.main_checkout(&c.dir)?;
     if c.merge {
         let next = merge_cmd(&hit.main, c.source.as_deref());
         return Some(block_msg("o merge", &hit.main, next, c.unresolved));
     }
-    let mut names: Vec<String> = Vec::new();
-    if let Some(staged) = gitq(&c.dir, &["diff", "--cached", "--name-status", "-z"]) {
-        let t: Vec<&str> = staged.split('\0').collect();
-        let mut i = 0;
-        while i < t.len() {
-            let st = t[i];
-            i += 1;
-            if st.is_empty() {
-                continue;
-            }
-            let n = if st.starts_with('R') || st.starts_with('C') {
-                2
-            } else {
-                1
-            };
-            let paths: Vec<&str> = t.iter().skip(i).take(n).copied().collect();
-            i += n;
-            if st == "A" && paths.first().is_some_and(|p| create_only(p)) {
-                continue;
-            }
-            names.extend(paths.iter().map(|s| s.to_string()));
-        }
-    }
-    if c.all {
-        if let Some(d) = gitq(&c.dir, &["diff", "--name-only", "-z"]) {
-            names.extend(split_z(&d));
-        }
-    }
-    for a in &c.adds {
-        match a {
-            Add::All => {
-                let outs = [
-                    gitq(&c.dir, &["diff", "--name-only", "-z"]),
-                    gitq(
-                        &c.dir,
-                        &["ls-files", "--others", "--exclude-standard", "-z"],
-                    ),
-                ];
-                for out in outs.into_iter().flatten() {
-                    for n in split_z(&out) {
-                        if create_only(&n)
-                            && git_without_locks(&c.dir, &["ls-files", "--error-unmatch", &n])
-                                .is_none()
-                        {
-                            continue;
-                        }
-                        names.push(n);
-                    }
-                }
-            }
-            Add::File { dir, file } => {
-                let abs = resolve(dir, &win_drive(file));
-                let rel = relative(&hit.top, &abs);
-                if rel.starts_with("..") {
-                    continue;
-                }
-                if let Some(m) = gitq(&c.dir, &["diff", "--name-only", "-z", "--", &abs]) {
-                    names.extend(split_z(&m));
-                }
-                if let Some(o) = gitq(
-                    &c.dir,
-                    &[
-                        "ls-files",
-                        "--others",
-                        "--exclude-standard",
-                        "-z",
-                        "--",
-                        &abs,
-                    ],
-                ) {
-                    names.extend(split_z(&o).into_iter().filter(|n| !create_only(n)));
-                }
-            }
-        }
-    }
+    let names = committed_names(&c, &hit.top);
     let bad: Vec<&String> = names
         .iter()
         .filter(|n| !n.is_empty() && !ctx.exc.hit(n))
         .collect();
-    if let Some(first) = bad.first() {
-        let extra = if bad.len() > 1 {
-            format!(" +{}", bad.len() - 1)
-        } else {
-            String::new()
-        };
-        return Some(block_msg(
-            &format!("o commit ({first}{extra})"),
-            &hit.main,
-            ensure_cmd(&hit.main, Some(first)),
-            c.unresolved,
-        ));
+    let first = bad.first()?;
+    let extra = if bad.len() > 1 {
+        format!(" +{}", bad.len() - 1)
+    } else {
+        String::new()
+    };
+    let next = if only_new_staged(&c, &hit.main) {
+        format!(
+            "kf sb-worktree adopt {} -m \"<mensagem>\" --repo \"{}\"",
+            slug_of(first),
+            hit.main
+        )
+    } else {
+        ensure_cmd(&hit.main, Some(first))
+    };
+    Some(block_msg(
+        &format!("o commit ({first}{extra})"),
+        &hit.main,
+        next,
+        c.unresolved,
+    ))
+}
+
+pub fn check_worktree(input: &Value) -> Option<String> {
+    if std::env::var("KF_WORKTREE_GUARD").as_deref() == Ok("off") {
+        return None;
     }
-    None
+    let ti = input.get("tool_input").cloned().unwrap_or(Value::Null);
+    let cwd = event_cwd(input);
+    let ctx = Ctx::new();
+    let tool = input.get("tool_name").and_then(Value::as_str).unwrap_or("");
+    let file = ti
+        .get("file_path")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty());
+    if let Some(path) = file {
+        return check_file(&ctx, tool, &cwd, path);
+    }
+    let command = ti.get("command").and_then(Value::as_str)?;
+    check_commit(&ctx, &cwd, command)
 }
 
 fn relative(from: &str, to: &str) -> String {
@@ -1018,15 +1086,7 @@ fn relative(from: &str, to: &str) -> String {
 }
 
 pub fn check_input(input: &Value, only: Option<&str>) -> Option<String> {
-    let cwd = input
-        .get("cwd")
-        .and_then(Value::as_str)
-        .map(String::from)
-        .unwrap_or_else(|| {
-            std::env::current_dir()
-                .map(|d| d.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        });
+    let cwd = event_cwd(input);
     if let Some(cmd) = input
         .get("tool_input")
         .and_then(|t| t.get("command"))

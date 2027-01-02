@@ -30,19 +30,18 @@ fn kf_bin() -> String {
 
 /// `desenvolvimento.ramo_principal` de kaizen.config.json (defeito main).
 pub fn ramo_principal(repo: &Path) -> String {
-    let Ok(texto) = std::fs::read_to_string(repo.join("kaizen.config.json")) else {
-        return "main".into();
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&texto) else {
-        return "main".into();
-    };
-    let ramo = v
-        .get("desenvolvimento")
-        .and_then(|d| d.get("ramo_principal"))
-        .and_then(|r| r.as_str())
-        .map(str::trim)
-        .filter(|r| !r.is_empty());
-    ramo.unwrap_or("main").to_string()
+    std::fs::read_to_string(repo.join("kaizen.config.json"))
+        .ok()
+        .and_then(|texto| serde_json::from_str::<serde_json::Value>(&texto).ok())
+        .and_then(|v| {
+            v.get("desenvolvimento")
+                .and_then(|d| d.get("ramo_principal"))
+                .and_then(|r| r.as_str())
+                .map(str::trim)
+                .filter(|r| !r.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| kf_git::default_branch(repo))
 }
 
 /// `origin/<ramo_principal>` ou `<ramo_principal>` se existirem; senão None.

@@ -1,6 +1,6 @@
 use crate::frontmatter::{gate_timeout, linhas};
 use crate::gates::{command_unquoted, forbidden, problems, Gate};
-use crate::pyargs::{parse, py_int, Opt, AJUDA};
+use crate::pyargs::{parse, py_int, Args, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
 use serde_json::{json, Map, Value};
@@ -1000,15 +1000,30 @@ pub fn run(args: &[String]) -> Out {
 }
 
 pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
+    let (parsed, timeout) = match parse_run_args(args) {
+        Ok(parts) => parts,
+        Err(exit) => return exit,
+    };
+    if let Some(exit) = repo_mode(&parsed, timeout, roots) {
+        return exit;
+    }
+    let loaded = match load_gates(&parsed, roots) {
+        Ok(loaded) => loaded,
+        Err(exit) => return exit,
+    };
+    run_loaded_gates(&loaded, parsed.flag("full"), cache_path)
+}
+
+fn parse_run_args(args: &[String]) -> Result<(Args, u64), Out> {
     let parsed = match parse(args, &options(), &["path"], 0, 1) {
         Ok(a) => a,
-        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) if e == AJUDA => return Err((USAGE.to_string(), String::new(), 0)),
         Err(e) => {
-            return (
+            return Err((
                 String::new(),
                 format!("{USAGE}kf sp-gates: error: {e}\n"),
                 2,
-            )
+            ))
         }
     };
     let timeout = match parsed.get("timeout") {
@@ -1016,65 +1031,73 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         Some(t) => match py_int(t) {
             Some(n) => n.max(0) as u64,
             None => {
-                return (
+                return Err((
                     String::new(),
                     format!(
                         "{USAGE}kf sp-gates: error: argument --timeout: invalid int value: '{t}'\n"
                     ),
                     2,
-                )
+                ))
             }
         },
     };
+    Ok((parsed, timeout))
+}
+
+fn repo_mode(parsed: &Args, timeout: u64, roots: &[PathBuf]) -> Option<Out> {
     if let Some(repo) = parsed.get("testes") {
-        return tests_mode(repo, parsed.get("sp"), timeout, roots);
+        return Some(tests_mode(repo, parsed.get("sp"), timeout, roots));
     }
     if let Some(repo) = parsed.get("perfil") {
-        return (
+        return Some((
             format!("{}\n", suggested_profile(Path::new(repo))),
             String::new(),
             0,
-        );
+        ));
     }
-    if let Some(repo) = parsed.get("sugerir") {
-        let block = suggestion(Path::new(repo));
-        return if block.is_empty() {
-            (
-                String::new(),
-                "tipo de repo desconhecido: declarar os gates à mão\n".to_string(),
-                1,
-            )
-        } else {
-            (format!("{block}\n"), String::new(), 0)
-        };
-    }
+    let repo = parsed.get("sugerir")?;
+    let block = suggestion(Path::new(repo));
+    Some(if block.is_empty() {
+        (
+            String::new(),
+            "tipo de repo desconhecido: declarar os gates à mão\n".to_string(),
+            1,
+        )
+    } else {
+        (format!("{block}\n"), String::new(), 0)
+    })
+}
+
+struct LoadedGates {
+    sp_path: Option<PathBuf>,
+    repo: Option<PathBuf>,
+    gates: Vec<RunGate>,
+}
+
+fn read_sp_text(arg: &str, sp_path: Option<&Path>) -> Result<String, Out> {
+    let failure = |name: &str| {
+        (
+            String::new(),
+            format!("{arg}: erro de leitura ({name})\n"),
+            2,
+        )
+    };
+    let Some(path) = sp_path else {
+        return Err(failure("FileNotFoundError"));
+    };
+    read_sp(path).map_err(|e| failure(read_error_name(&e)))
+}
+
+fn load_gates(parsed: &Args, roots: &[PathBuf]) -> Result<LoadedGates, Out> {
     let Some(arg) = parsed.posicionais.first() else {
-        return (
+        return Err((
             String::new(),
             format!("{USAGE}kf sp-gates: error: falta o caminho do SP (ou --sugerir REPO)\n"),
             2,
-        );
+        ));
     };
     let sp_path = resolve_sp(arg, roots);
-    let text = match sp_path.as_deref() {
-        Some(p) => match read_sp(p) {
-            Ok(t) => t,
-            Err(e) => {
-                return (
-                    String::new(),
-                    format!("{arg}: erro de leitura ({})\n", read_error_name(&e)),
-                    2,
-                )
-            }
-        },
-        None => {
-            return (
-                String::new(),
-                format!("{arg}: erro de leitura (FileNotFoundError)\n"),
-                2,
-            )
-        }
-    };
+    let text = read_sp_text(arg, sp_path.as_deref())?;
     let repo = sp_path
         .as_deref()
         .and_then(crate::sp_resolve::gates_repo_of);
@@ -1092,57 +1115,87 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         .map(|r| kf_config::qualidade(&kf_config::ler(Path::new(r))))
         .filter(|v| !v.is_null());
     if gates.is_empty() && profile.is_none() {
-        return ("sem gates declarados no SP\n".to_string(), String::new(), 0);
+        return Err(("sem gates declarados no SP\n".to_string(), String::new(), 0));
     }
     let gates = merge_profile(&gates, profile.as_ref(), profile_repo.unwrap_or(""));
     let bad = gate_problems(&gates);
     if !bad.is_empty() {
-        return (String::new(), format!("{}\n", bad.join("\n")), 2);
+        return Err((String::new(), format!("{}\n", bad.join("\n")), 2));
     }
+    Ok(LoadedGates {
+        sp_path,
+        repo,
+        gates,
+    })
+}
+
+fn gate_warnings(loaded: &LoadedGates) -> String {
     let mut err = String::new();
-    for w in warnings(&gates) {
+    for w in warnings(&loaded.gates) {
         err.push_str(&w);
         err.push('\n');
     }
-    if let Some(g) = gates
+    if let Some(g) = loaded
+        .gates
         .iter()
-        .find(|g| repo.is_none() && !Path::new(&g.cwd).is_absolute())
+        .find(|g| loaded.repo.is_none() && !Path::new(&g.cwd).is_absolute())
     {
         err.push_str(&format!(
             "warning: no repo found for this SP, running gates in {}; set repo: in its front matter\n",
             resolved(&g.cwd).display()
         ));
     }
-    let runner = if parsed.flag("full") {
-        rerun_gates
-    } else {
-        run_gates
-    };
-    let journal_slug = sp_path
-        .as_deref()
-        .and_then(crate::sp_journal::frontmatter_slug);
-    let journal = journal_slug
-        .as_deref()
-        .and_then(|slug| crate::sp_journal::auto_root(slug).map(|root| (root, slug)));
-    let mark = |event: &str, err: &mut String| {
-        if let Some((root, slug)) = journal.as_ref() {
+    err
+}
+
+struct GateJournal {
+    slug: Option<String>,
+    target: Option<(PathBuf, String)>,
+}
+
+impl GateJournal {
+    fn for_sp(sp_path: Option<&Path>) -> Self {
+        let slug = sp_path.and_then(crate::sp_journal::frontmatter_slug);
+        let target = slug.as_deref().and_then(|slug| {
+            crate::sp_journal::auto_root(slug).map(|root| (root, slug.to_string()))
+        });
+        Self { slug, target }
+    }
+
+    fn mark(&self, event: &str, err: &mut String) {
+        if let Some((root, slug)) = self.target.as_ref() {
             if let Err(e) = crate::sp_journal::append_event(root, slug, "gates", "gates", event) {
                 err.push_str(&format!("warning: journal {event} failed: {e}\n"));
             }
         }
-    };
-    mark("inicio", &mut err);
-    let results = runner(&gates, Some(cache_path));
-    let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
-    let green = succeeded(&results, &gates);
-    mark(if green { "fim" } else { "revertido" }, &mut err);
-    if let (false, Some(path), Some(slug)) = (green, sp_path.as_deref(), journal_slug.as_deref()) {
+    }
+
+    fn revoke(&self, sp_path: Option<&Path>, err: &mut String) {
+        let (Some(path), Some(slug)) = (sp_path, self.slug.as_deref()) else {
+            return;
+        };
         let checkout = kf_wt::gates_repo::gates_repo_for_sp(path);
-        for root in journal.iter().map(|(root, _)| root).chain(&checkout) {
+        for root in self.target.iter().map(|(root, _)| root).chain(&checkout) {
             err.push_str(&crate::phase_proof::revoke_gates(root, slug));
         }
     }
-    if let Some(p) = sp_path.as_deref() {
+}
+
+fn run_loaded_gates(loaded: &LoadedGates, full: bool, cache_path: &Path) -> Out {
+    let gates = &loaded.gates;
+    let sp_path = loaded.sp_path.as_deref();
+    let mut err = gate_warnings(loaded);
+    let runner = if full { rerun_gates } else { run_gates };
+    let journal = GateJournal::for_sp(sp_path);
+    journal.mark("inicio", &mut err);
+    let results = runner(gates, Some(cache_path));
+    let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
+    let green = succeeded(&results, gates);
+    journal.mark(if green { "fim" } else { "revertido" }, &mut err);
+    if !green {
+        journal.revoke(sp_path, &mut err);
+    }
+    if let Some(p) = sp_path {
         if let Err(e) = record_gate_run(p, green) {
             err.push_str(&format!("gate run not recorded: {e}\n"));
         }

@@ -1253,3 +1253,22 @@ fn a_loop_that_only_exists_locally_is_still_found() {
     );
     assert_eq!(rc(&o), 1, "--state-dir must win");
 }
+
+#[test]
+fn check_marks_the_loop_stuck_after_repeated_blocks_without_progress() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    let mut last = e.run(&["check"]);
+    for _ in 0..20 {
+        if rc(&last) != 2 {
+            break;
+        }
+        last = e.run(&["check"]);
+    }
+    assert_eq!(rc(&last), 0, "{}", err(&last));
+    assert!(
+        err(&last).contains("stop attempts (next was a)"),
+        "{}",
+        err(&last)
+    );
+}

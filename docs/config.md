@@ -30,6 +30,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `destinos` | none | per-project destination (`vault`, `kaizen-flow`, `repo`) for `kf sp-new`: a project listed with any destination other than `kaizen-flow` gets `merge: nunca`; unlisted projects keep the full-auto default. An invalid `kaizen.config.json` makes `kf sp-new` fail instead of falling back to defaults |
 | `docs` | `{"nivel": "padrao", "lingua": "pt", "ignorar": []}` | project docs standard, see [project-docs.md](project-docs.md): `nivel` is `minimo`, `padrao` or `completo`, `lingua` is `pt` or `en`, `ignorar` lists doc ids to skip; an invalid value is a one-line error (`kf config docs`, rc 2) |
 | `gate` | `{"full": [...], "docs": false}` | `kf gate --full`: `full` lists the commands run before the seal; `docs: true` adds a `kf docs-check` step when `docs.nivel` is at least `padrao` (opt-in; absent or `false` keeps the old behaviour) |
+| `rules` | none | Turns on bug rules: `kf rule prove` and the `Rule:` check of `kf gate --full` (see below) |
 | `todoLimit` | `40` | `kf sp-new` refuses a new story once a project holds this many TODO (a program and its children count once); a number, or `{"default": 40, "app": 60}`. Read from the repo where the command runs. `--substitui <slug>` moves that TODO story to Done, `--forcar <reason>` records `limit_override`; `kf sp-list` shows count/limit |
 | `contextBudgetTotal` | `15360` | Total byte limit of `kf context-budget`, read from the root it measures; the per-file limits do not change |
 | `userName` | `user` | name the scripts' warnings use for you; empty or non-string falls back to `user` |
@@ -176,3 +177,27 @@ Model and effort per role, kept out of the code: a role is `{capacidade, esforco
 - `kf modelos resolve <papel> [--harness H]` prints the launch command for the role (`claude --model X --effort Y` or `pi --provider P --model M`) or `sessao` with an warning (rc 0) when there is no config, no such role or no map entry for the harness: `sessao` means "use the current session's model", i.e. no `--model` in the launch command.
 - `--nivel`, `--spawn` and `--agent` are tolerant the same way: they warn on stderr and continue with the session model instead of failing.
 - A neutrality test in `kf-modelos` keeps model ids out of `rust/*/src` outside `#[cfg(test)]` blocks and config; code reads roles from this file .
+
+## Bug rules
+
+A fixed bug leaves a rule behind. Every `fix` commit carries `Rule: <ref>` or `Rule: none (<reason>)`.
+
+| Ref | What fails on the old code |
+|---|---|
+| `lint:<id>` | a linter or compiler rule |
+| `ast-grep:<id>` | `<dir>/<id>.yml` |
+| `test:<path>` | the test of the fix commit |
+
+```json
+{"rules": {"dir": ".kaizen/rules", "lint": "npx --no-install eslint --format json {files}",
+  "test": "npx --no-install jest {test}", "config": ["eslint.config.mjs"], "link": ["node_modules"]}}
+```
+
+- `lint`: must print JSON; only findings of the requested rule id count.
+- `testBuild`: optional; must succeed on both trees, or the run is an error and not a proof. For Rust: `cargo test -q --no-run`.
+- `config`: files taken from `--rules-at` together with `dir`.
+- `link`: untracked folders linked into the temporary trees.
+
+`ast-grep` must be on `PATH`.
+
+CI: call the shared workflow `.github/workflows/bug-rules.yml` of kaizen-flow, pinned by commit. It runs `ast-grep scan` and refuses changes to the files in `.kaizen/protegidos.txt`, and to the lint tables of a `Cargo.toml`, without the trailer `Protected-Files: ok`.

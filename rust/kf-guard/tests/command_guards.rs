@@ -133,6 +133,10 @@ fn migrations_need_a_fresh_backup() {
     std::fs::create_dir(repo.join("backups")).unwrap();
     assert_blocked(&repo, "node backup.mjs tag", &["supabase db push"]);
 
+    std::fs::create_dir(repo.join("backups/20270102-0000-pre")).unwrap();
+    std::fs::write(repo.join("backups/20270102-0000-pre/schema.sql"), "").unwrap();
+    assert_blocked(&repo, "node backup.mjs tag", &["supabase db push"]);
+
     let dump = repo.join("backups/dump.sql");
     std::fs::write(&dump, "x").unwrap();
     set_age(&dump, 25);
@@ -228,4 +232,62 @@ fn shadow_rules_log_without_blocking_and_keep_other_rules_enforced() {
     std::env::remove_var("KF_GUARD_SHADOW_RULES");
     let log = std::fs::read_to_string(scratch_log().join("guard.log")).unwrap();
     assert!(log.contains("shadow Bash git-stash"));
+}
+
+#[test]
+fn agent_attribution_is_blocked_in_commits_and_prs() {
+    let _g = lock();
+    let dir = scratch("attribution");
+    assert_blocked(
+        &dir,
+        "agent attribution",
+        &[
+            "git commit -m \"fix: x\n\nClaude-Session: https://claude.ai/code/session_1\"",
+            "git -C /tmp/x commit -m 'fix: x' -m 'Co-Authored-By: bot <b@x>'",
+            "git commit -F - <<'EOF'\nfix: x\n\nClaude-Session: https://claude.ai/code/session_1\nEOF",
+            "gh pr create --title t --body 'Generated with [Claude Code]'",
+        ],
+    );
+    assert_passes(
+        &dir,
+        &[
+            "git commit -m 'feat: block the Claude-Session: trailer'",
+            "git log --grep 'Claude-Session:'",
+            "rg 'Co-Authored-By:' .",
+        ],
+    );
+}
+
+#[test]
+fn gates_piped_into_tail_or_head_are_blocked() {
+    let _g = lock();
+    let dir = scratch("piped-gate");
+    assert_blocked(
+        &dir,
+        "pipefail",
+        &[
+            "cargo test | tail -5",
+            "cargo clippy --all-targets -- -D warnings 2>&1 | tail -20 && git commit -m x",
+            "cargo +nightly nextest run |& head -40",
+            "cd rust && timeout 600 cargo test 2>&1 | grep FAIL | tail -3",
+            "npm run test:e2e | tail",
+            "pnpm exec playwright test | head",
+            "npx tsc --noEmit | head -30",
+            "python -m pytest -q | tail -1",
+            "gh pr checks 12 | tail -4",
+            "kf gate --full | tail",
+        ],
+    );
+    assert_passes(
+        &dir,
+        &[
+            "set -o pipefail; cargo test | tail -5",
+            "cargo test | tail -5; echo ${PIPESTATUS[0]}",
+            "cargo test > out.log 2>&1; tail -5 out.log",
+            "cargo test && git log | head",
+            "git log --oneline | head -5",
+            "cargo --version | head -1",
+            "echo 'cargo test | tail'",
+        ],
+    );
 }

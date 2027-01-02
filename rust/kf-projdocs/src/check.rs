@@ -780,6 +780,213 @@ fn git_show(root: &Path, base: &str, file: &str) -> Option<String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
+struct Scope<'a> {
+    root: &'a Path,
+    opts: &'a Options,
+    nivel: Nivel,
+    ignored: Vec<String>,
+    detection: Detection,
+    files: Vec<String>,
+    sources: BTreeSet<String>,
+    touched: Option<Vec<String>>,
+}
+
+impl Scope<'_> {
+    fn modules_of(&self, files: &[String]) -> BTreeSet<String> {
+        files
+            .iter()
+            .filter_map(|f| module_of_in(&self.detection, &self.sources, f))
+            .filter(|m| !ignored(&self.ignored, m))
+            .collect()
+    }
+
+    fn map_severity(&self) -> Severity {
+        if self.nivel == Nivel::Completo {
+            Severity::Error
+        } else {
+            Severity::Warn
+        }
+    }
+}
+
+fn select_specs(scope: &Scope) -> Vec<&'static DocSpec> {
+    let mut specs = table(scope.nivel);
+    if let Some(id) = &scope.opts.force_doc {
+        if !specs.iter().any(|s| s.id == id) {
+            if let Some(s) = crate::spec::TABLE.iter().find(|s| s.id == id) {
+                specs.push(s);
+            }
+        }
+    }
+    specs
+        .into_iter()
+        .filter(|s| !ignored(&scope.ignored, s.path))
+        .filter(|s| scope.opts.only.as_deref().is_none_or(|o| o == s.id))
+        .filter(|s| s.id != "deny" || scope.detection.kind == ProjectKind::Rust)
+        .filter(|s| {
+            s.id != "design"
+                || scope.opts.force_doc.as_deref() == Some("design")
+                || crate::facts::has_ui(scope.root, &scope.files)
+                || scope.root.join(s.path).exists()
+        })
+        .collect()
+}
+
+fn check_specs(scope: &Scope, specs: &[&DocSpec], findings: &mut Vec<Finding>) -> Option<Table> {
+    let mut map = None;
+    for spec in specs {
+        if let Some(t) = &scope.touched {
+            if !t.iter().any(|f| f == spec.path) {
+                continue;
+            }
+        }
+        let (mut found, text) = check_doc(scope.root, spec);
+        findings.append(&mut found);
+        if spec.id == FEATURE_MAP_ID {
+            if let Some(text) = text {
+                map = check_feature_table(scope, spec, &text, findings);
+            }
+        }
+    }
+    map
+}
+
+fn check_feature_table(
+    scope: &Scope,
+    spec: &DocSpec,
+    text: &str,
+    findings: &mut Vec<Finding>,
+) -> Option<Table> {
+    let Some(table) = featuremap::parse(text) else {
+        findings.push(finding(
+            Kind::Invalid,
+            Severity::Error,
+            spec.path,
+            1,
+            "no feature table found".to_string(),
+            "add a table whose first column is Feature".to_string(),
+        ));
+        return None;
+    };
+    let ranges = scope
+        .opts
+        .changed
+        .as_ref()
+        .map(|b| touched_lines(scope.root, b, spec.path));
+    feature_map_findings(scope.root, spec, &table, ranges.as_deref(), findings);
+    Some(table)
+}
+
+fn feature_map_coverage(
+    scope: &Scope,
+    spec: &DocSpec,
+    parsed: Option<Table>,
+    findings: &mut Vec<Finding>,
+) {
+    let Some(map) = parsed.or_else(|| {
+        std::fs::read_to_string(scope.root.join(spec.path))
+            .ok()
+            .and_then(|text| featuremap::parse(&text))
+    }) else {
+        return;
+    };
+    match (&scope.touched, &scope.opts.changed) {
+        (Some(touched), Some(base)) => drift_findings(scope, spec, &map, touched, base, findings),
+        _ => unmapped_findings(scope, spec, &map, findings),
+    }
+}
+
+fn drift_findings(
+    scope: &Scope,
+    spec: &DocSpec,
+    map: &Table,
+    touched: &[String],
+    base: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let severity = scope.map_severity();
+    let ranges = if touched.iter().any(|f| f == spec.path) {
+        touched_lines(scope.root, base, spec.path)
+    } else {
+        Vec::new()
+    };
+    for m in scope.modules_of(touched) {
+        let rows = cited_rows(map, &m);
+        if rows.is_empty() {
+            findings.push(finding(
+                Kind::Drift,
+                severity,
+                spec.path,
+                map.header_line,
+                format!("module {m} changed and has no feature-map row"),
+                format!("add a row citing `{m}`"),
+            ));
+        } else if !rows.iter().any(|l| line_touched(&ranges, *l)) {
+            findings.push(finding(
+                Kind::Drift,
+                severity,
+                spec.path,
+                rows[0],
+                format!("module {m} changed but its row was not touched"),
+                "update the row status, paths or tests".to_string(),
+            ));
+        }
+    }
+}
+
+fn unmapped_findings(scope: &Scope, spec: &DocSpec, map: &Table, findings: &mut Vec<Finding>) {
+    let severity = scope.map_severity();
+    for m in scope.modules_of(&scope.files) {
+        if cited_rows(map, &m).is_empty() {
+            findings.push(finding(
+                Kind::Unmapped,
+                severity,
+                spec.path,
+                map.header_line,
+                format!("module {m} has no feature-map row"),
+                format!("add a row citing `{m}`"),
+            ));
+        }
+    }
+}
+
+fn dependency_findings(scope: &Scope, findings: &mut Vec<Finding>) {
+    let (Some(t), Some(base)) = (&scope.touched, scope.opts.changed.as_deref()) else {
+        return;
+    };
+    let root = scope.root;
+    for f in &scope.files {
+        let Some(m) = manifest_name(f) else {
+            continue;
+        };
+        if !t.iter().any(|x| x == f) {
+            continue;
+        }
+        let Ok(cur) = std::fs::read_to_string(root.join(f)) else {
+            continue;
+        };
+        let Some(base_text) = git_show(root, base, f) else {
+            continue;
+        };
+        let new: BTreeSet<String> = deps_of(m, &cur)
+            .difference(&deps_of(m, &base_text))
+            .cloned()
+            .collect();
+        for dep in new {
+            if !adr_mentions(root, &dep) {
+                findings.push(finding(
+                    Kind::DepNoAdr,
+                    Severity::Warn,
+                    "docs/adr/README.md",
+                    1,
+                    format!("new dependency {dep} has no ADR"),
+                    format!("add an ADR citing `{dep}`"),
+                ));
+            }
+        }
+    }
+}
+
 pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
     let config = kf_config::ler(root);
     let settings = kf_config::docs_settings(&config)?;
@@ -805,165 +1012,24 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
         Some(base) => Some(changed_files(root, base)?),
         None => None,
     };
-    let mut specs = table(nivel);
-    if let Some(id) = &opts.force_doc {
-        if !specs.iter().any(|s| s.id == id) {
-            if let Some(s) = crate::spec::TABLE.iter().find(|s| s.id == id) {
-                specs.push(s);
-            }
-        }
-    }
-    let specs: Vec<&DocSpec> = specs
-        .into_iter()
-        .filter(|s| !ignored(&ignorar, s.path))
-        .filter(|s| opts.only.as_deref().is_none_or(|o| o == s.id))
-        .filter(|s| s.id != "deny" || detection.kind == ProjectKind::Rust)
-        .filter(|s| {
-            s.id != "design"
-                || opts.force_doc.as_deref() == Some("design")
-                || crate::facts::has_ui(root, &files)
-                || root.join(s.path).exists()
-        })
-        .collect();
+    let scope = Scope {
+        root,
+        opts,
+        nivel,
+        ignored: ignorar,
+        detection,
+        files,
+        sources: srcs,
+        touched,
+    };
+    let specs = select_specs(&scope);
     let mut findings = Vec::new();
-    let mut map_spec: Option<&DocSpec> = None;
-    let mut map: Option<Table> = None;
-    for spec in &specs {
-        if spec.id == FEATURE_MAP_ID {
-            map_spec = Some(spec);
-        }
-        if let Some(t) = &touched {
-            if !t.iter().any(|f| f == spec.path) {
-                continue;
-            }
-        }
-        let (mut found, text) = check_doc(root, spec);
-        findings.append(&mut found);
-        if spec.id == FEATURE_MAP_ID {
-            if let Some(text) = text {
-                match featuremap::parse(&text) {
-                    Some(t) => {
-                        let ranges = opts
-                            .changed
-                            .as_ref()
-                            .map(|b| touched_lines(root, b, spec.path));
-                        feature_map_findings(root, spec, &t, ranges.as_deref(), &mut findings);
-                        map = Some(t);
-                    }
-                    None => findings.push(finding(
-                        Kind::Invalid,
-                        Severity::Error,
-                        spec.path,
-                        1,
-                        "no feature table found".to_string(),
-                        "add a table whose first column is Feature".to_string(),
-                    )),
-                }
-            }
-        }
-    }
-    if let Some(spec) = map_spec {
-        if map.is_none() {
-            if let Ok(text) = std::fs::read_to_string(root.join(spec.path)) {
-                map = featuremap::parse(&text);
-            }
-        }
-        if let Some(map) = &map {
-            let severity = if nivel == Nivel::Completo {
-                Severity::Error
-            } else {
-                Severity::Warn
-            };
-            match (&touched, &opts.changed) {
-                (Some(t), Some(base)) => {
-                    let ranges = if t.iter().any(|f| f == spec.path) {
-                        touched_lines(root, base, spec.path)
-                    } else {
-                        Vec::new()
-                    };
-                    let modules: BTreeSet<String> = t
-                        .iter()
-                        .filter_map(|f| module_of_in(&detection, &srcs, f))
-                        .filter(|m| !ignored(&ignorar, m))
-                        .collect();
-                    for m in modules {
-                        let rows = cited_rows(map, &m);
-                        if rows.is_empty() {
-                            findings.push(finding(
-                                Kind::Drift,
-                                severity,
-                                spec.path,
-                                map.header_line,
-                                format!("module {m} changed and has no feature-map row"),
-                                format!("add a row citing `{m}`"),
-                            ));
-                        } else if !rows.iter().any(|l| line_touched(&ranges, *l)) {
-                            findings.push(finding(
-                                Kind::Drift,
-                                severity,
-                                spec.path,
-                                rows[0],
-                                format!("module {m} changed but its row was not touched"),
-                                "update the row status, paths or tests".to_string(),
-                            ));
-                        }
-                    }
-                }
-                _ => {
-                    let modules: BTreeSet<String> = files
-                        .iter()
-                        .filter_map(|f| module_of_in(&detection, &srcs, f))
-                        .filter(|m| !ignored(&ignorar, m))
-                        .collect();
-                    for m in modules {
-                        if cited_rows(map, &m).is_empty() {
-                            findings.push(finding(
-                                Kind::Unmapped,
-                                severity,
-                                spec.path,
-                                map.header_line,
-                                format!("module {m} has no feature-map row"),
-                                format!("add a row citing `{m}`"),
-                            ));
-                        }
-                    }
-                }
-            }
-        }
+    let map = check_specs(&scope, &specs, &mut findings);
+    if let Some(spec) = specs.iter().find(|s| s.id == FEATURE_MAP_ID) {
+        feature_map_coverage(&scope, spec, map, &mut findings);
     }
     if nivel == Nivel::Completo && specs.iter().any(|s| s.id == "adr") {
-        if let (Some(t), Some(base)) = (&touched, opts.changed.as_deref()) {
-            for f in &files {
-                let Some(m) = manifest_name(f) else {
-                    continue;
-                };
-                if !t.iter().any(|x| x == f) {
-                    continue;
-                }
-                let Ok(cur) = std::fs::read_to_string(root.join(f)) else {
-                    continue;
-                };
-                let Some(base_text) = git_show(root, base, f) else {
-                    continue;
-                };
-                let new: BTreeSet<String> = deps_of(m, &cur)
-                    .difference(&deps_of(m, &base_text))
-                    .cloned()
-                    .collect();
-                for dep in new {
-                    if !adr_mentions(root, &dep) {
-                        findings.push(finding(
-                            Kind::DepNoAdr,
-                            Severity::Warn,
-                            "docs/adr/README.md",
-                            1,
-                            format!("new dependency {dep} has no ADR"),
-                            format!("add an ADR citing `{dep}`"),
-                        ));
-                    }
-                }
-            }
-        }
+        dependency_findings(&scope, &mut findings);
     }
     findings.sort_by(|a, b| {
         (a.severity == Severity::Warn, &a.doc, a.line, a.kind.name()).cmp(&(
@@ -975,7 +1041,7 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
     });
     Ok(Report {
         nivel,
-        project: detection.kind.name(),
+        project: scope.detection.kind.name(),
         changed: opts.changed.clone(),
         findings,
     })

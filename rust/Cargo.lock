@@ -584,6 +584,7 @@ name = "kf-git"
 version = "0.5.0"
 dependencies = [
  "kf-test",
+ "tempfile",
 ]
 
 [[package]]

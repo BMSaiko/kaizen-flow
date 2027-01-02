@@ -17,8 +17,15 @@
     "AGENTS.md",
     "CLAUDE.md"
   ],
+  "rules": {
+    "dir": ".kaizen/rules",
+    "lint": "cargo clippy -q --manifest-path rust/Cargo.toml --all-targets --message-format=json",
+    "test": "cargo test -q --manifest-path rust/Cargo.toml --test $(basename {test} .rs)",
+    "testBuild": "cargo test -q --manifest-path rust/Cargo.toml --no-run --test $(basename {test} .rs)"
+  },
   "gate": {
     "full": [
+      "ast-grep scan",
       "cargo fmt --manifest-path rust/Cargo.toml -- --check",
       "cargo nextest run --manifest-path rust/Cargo.toml",
       "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings",

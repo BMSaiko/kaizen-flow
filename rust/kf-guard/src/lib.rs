@@ -1,5 +1,6 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
 pub mod audit;
+pub mod bug_rules;
 pub mod ci;
 pub mod commands;
 pub mod gate;
@@ -566,6 +567,15 @@ pub fn avaliar(
     evaluate_in(tool, input, repo, repo, ci).map(|b| b.reason)
 }
 
+fn publishes_message(s: &[String]) -> bool {
+    let has = |word: &str| s.iter().skip(1).any(|a| a == word);
+    match nome_base(&s[0]) {
+        "git" => has("commit"),
+        "gh" => has("pr") && (has("create") || has("edit") || has("merge")),
+        _ => false,
+    }
+}
+
 fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Option<Block> {
     let mut dir = Some(cwd.to_string());
     let mut vars: HashMap<String, String> = HashMap::new();
@@ -577,6 +587,9 @@ fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Optio
         }
         if push_guard::record_assignments(&seg, &mut vars) {
             continue;
+        }
+        if publishes_message(&seg) && kf_core::attribution::found_in(command) {
+            return block("agent-attribution", kf_core::attribution::REASON);
         }
         if let Some(found) = segmento(&seg, dir.as_deref(), &vars, ci) {
             return Some(found);
@@ -666,6 +679,71 @@ fn alterados_protegidos(repo: &str, base: &str) -> Vec<String> {
     v
 }
 
+fn is_comment(file: &str, line: &str) -> bool {
+    let text = line.trim_start();
+    match file.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("rs" | "js" | "jsx" | "ts" | "tsx") => {
+            text.starts_with("//") || text.starts_with("/*")
+        }
+        Some("py" | "sh") => text.starts_with('#') && !text.starts_with("#!"),
+        _ => false,
+    }
+}
+
+fn added_comments(diff: &str) -> Vec<String> {
+    let mut file = "";
+    let mut number = 0usize;
+    let mut in_hunk = false;
+    let mut found = Vec::new();
+    for line in diff.lines() {
+        if line.starts_with("diff --git ") {
+            in_hunk = false;
+        } else if let Some(name) = line.strip_prefix("+++ b/").filter(|_| !in_hunk) {
+            file = name;
+        } else if let Some(hunk) = line.strip_prefix("@@ ") {
+            in_hunk = true;
+            number = hunk
+                .split_once('+')
+                .and_then(|(_, rest)| rest.split([',', ' ']).next())
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0);
+        } else if let Some(added) = line.strip_prefix('+').filter(|_| in_hunk) {
+            if is_comment(file, added) {
+                found.push(format!("{file}:{number}"));
+            }
+            number += 1;
+        }
+    }
+    found
+}
+
+fn cmd_comments(repo: &str, base: &str) -> (String, String, i32) {
+    let out = kf_git::command_in(repo)
+        .args([
+            "diff",
+            "-U0",
+            "--no-color",
+            "--no-ext-diff",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--merge-base",
+            base,
+        ])
+        .output();
+    let Some(out) = out.ok().filter(|o| o.status.success()) else {
+        return (String::new(), format!("cannot diff against {base}\n"), 1);
+    };
+    let found = added_comments(&String::from_utf8_lossy(&out.stdout));
+    if found.is_empty() {
+        return (String::new(), String::new(), 0);
+    }
+    (
+        String::new(),
+        format!("comments added in code: {}\n", found.join(", ")),
+        1,
+    )
+}
+
 fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
     let tocados = alterados_protegidos(repo, base);
     if tocados.is_empty() {
@@ -687,119 +765,181 @@ fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
     )
 }
 
+fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a String> {
+    args.windows(2).rev().find(|w| w[0] == flag).map(|w| &w[1])
+}
+
+fn cmd_mirror(args: &[String]) -> (String, String, i32) {
+    let repo = args
+        .iter()
+        .position(|a| a == "--repo")
+        .and_then(|i| args.get(i + 1))
+        .map_or(".", String::as_str);
+    match mirror::skills_mirror_apply(Path::new(repo)) {
+        Ok(written) => (
+            written.iter().map(|f| format!("{f}\n")).collect(),
+            String::new(),
+            0,
+        ),
+        Err(e) => (String::new(), format!("guard mirror: {e}\n"), 1),
+    }
+}
+
+fn silent() -> (String, String, i32) {
+    (String::new(), String::new(), 0)
+}
+
+fn denied(reason: &str) -> (String, String, i32) {
+    (
+        String::new(),
+        format!("kf_guard: bloqueado — {reason}\n"),
+        2,
+    )
+}
+
+struct HookCall {
+    data: serde_json::Map<String, Value>,
+    repo: String,
+    tool: String,
+    input: Value,
+}
+
+impl HookCall {
+    fn parse(stdin: &[u8]) -> Option<Self> {
+        let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else {
+            return None;
+        };
+        let repo = kf_core::session::project_dir().unwrap_or_else(|| {
+            std::env::current_dir()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        });
+        let tool = data
+            .get("tool_name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let input = data
+            .get("tool_input")
+            .cloned()
+            .filter(|v| v.is_object())
+            .unwrap_or(Value::Object(Default::default()));
+        Some(HookCall {
+            data,
+            repo,
+            tool,
+            input,
+        })
+    }
+
+    fn cwd(&self) -> &str {
+        self.data
+            .get("cwd")
+            .and_then(Value::as_str)
+            .filter(|c| !c.is_empty())
+            .unwrap_or(&self.repo)
+    }
+
+    fn verdict(&self) -> Option<Block> {
+        let targets = std::cell::RefCell::new(Vec::new());
+        evaluate_in(&self.tool, &self.input, &self.repo, self.cwd(), &|target| {
+            targets.borrow_mut().push(target.clone());
+            ci::checks_green(target)
+        })
+        .or_else(|| {
+            let transcript = self.data.get("transcript_path").and_then(Value::as_str);
+            risk_block(&targets.borrow(), self.cwd(), transcript)
+        })
+    }
+
+    fn guarded(&self) -> Vec<commands::CommandHit> {
+        match self.input.get("command").and_then(Value::as_str) {
+            Some(command) if self.tool == "Bash" => commands::evaluate(command, self.cwd()),
+            _ => Vec::new(),
+        }
+    }
+
+    fn decide(&self, mode: shadow::Mode) -> (String, String, i32) {
+        let verdict = self.verdict();
+        let hit = rules::evaluate(&self.tool, &self.input);
+        let guarded = self.guarded();
+        if mode == shadow::Mode::Shadow {
+            let rule = verdict
+                .as_ref()
+                .map(|b| format!("existing-block:{}", b.code))
+                .or_else(|| hit.map(|h| h.rule))
+                .or_else(|| guarded.first().map(|g| g.rule.to_string()));
+            if let Some(rule) = rule {
+                self.record(mode, &rule);
+            }
+            return silent();
+        }
+        if let Some(b) = verdict {
+            self.record(mode, &format!("existing-block:{}", b.code));
+            return denied(&b.reason);
+        }
+        self.enforce_commands(mode, guarded)
+            .unwrap_or_else(|| self.confirm(mode, hit))
+    }
+
+    fn record(&self, mode: shadow::Mode, rule: &str) {
+        shadow::record(mode, &self.tool, rule, &self.input);
+    }
+
+    fn enforce_commands(
+        &self,
+        mode: shadow::Mode,
+        guarded: Vec<commands::CommandHit>,
+    ) -> Option<(String, String, i32)> {
+        let (shadowed, blocking): (Vec<_>, Vec<_>) = guarded
+            .into_iter()
+            .partition(|g| commands::shadowed(g.rule));
+        for g in &shadowed {
+            self.record(shadow::Mode::Shadow, g.rule);
+        }
+        let g = blocking.first()?;
+        self.record(mode, g.rule);
+        Some(denied(&g.reason))
+    }
+
+    fn confirm(&self, mode: shadow::Mode, hit: Option<rules::Hit>) -> (String, String, i32) {
+        let Some(hit) = hit else {
+            return silent();
+        };
+        self.record(mode, &hit.rule);
+        if shadow::auto_context() {
+            return silent();
+        }
+        let reason = format!("kf_guard: {} requires confirmation", hit.rule);
+        let out = serde_json::json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}});
+        (format!("{out}\n"), String::new(), 0)
+    }
+}
+
 /// `(stdout, stderr, rc)`; `stdin` só no modo hook.
 pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
-    if args.first().map(String::as_str) == Some("audit") {
-        return audit::run(&args[1..]);
-    }
-    if args.first().map(String::as_str) == Some("mirror") {
-        let repo = args
-            .iter()
-            .position(|a| a == "--repo")
-            .and_then(|i| args.get(i + 1))
-            .map_or(".", String::as_str);
-        return match mirror::skills_mirror_apply(Path::new(repo)) {
-            Ok(written) => (
-                written.iter().map(|f| format!("{f}\n")).collect(),
-                String::new(),
-                0,
-            ),
-            Err(e) => (String::new(), format!("guard mirror: {e}\n"), 1),
-        };
-    }
-    if args.first().map(String::as_str) == Some("check") {
-        return repo_guard::run(&args[1..], stdin);
-    }
-    if args.first().map(String::as_str) == Some("diff") {
-        let (mut repo, mut base) = (".".to_string(), "origin/main".to_string());
-        for (i, a) in args.iter().enumerate() {
-            if a == "--repo" && i + 1 < args.len() {
-                repo = args[i + 1].clone();
+    match args.first().map(String::as_str) {
+        Some("audit") => return audit::run(&args[1..]),
+        Some("mirror") => return cmd_mirror(args),
+        Some("check") => return repo_guard::run(&args[1..], stdin),
+        Some("diff") => {
+            let repo = flag_value(args, "--repo").map_or(".", String::as_str);
+            let base = flag_value(args, "--base")
+                .cloned()
+                .unwrap_or_else(|| format!("origin/{}", kf_git::default_branch(repo)));
+            if args.iter().any(|a| a == "--comments") {
+                return cmd_comments(repo, &base);
             }
-            if a == "--base" && i + 1 < args.len() {
-                base = args[i + 1].clone();
-            }
+            return cmd_diff(repo, &base);
         }
-        return cmd_diff(&repo, &base);
+        _ => {}
     }
-    let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else {
-        return (String::new(), String::new(), 0);
+    let Some(call) = HookCall::parse(stdin) else {
+        return silent();
     };
-    let repo = kf_core::session::project_dir().unwrap_or_else(|| {
-        std::env::current_dir()
-            .map(|d| d.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    });
-    let tool = data.get("tool_name").and_then(Value::as_str).unwrap_or("");
-    let input = data
-        .get("tool_input")
-        .cloned()
-        .filter(|v| v.is_object())
-        .unwrap_or(Value::Object(Default::default()));
     let mode = shadow::mode();
     if mode == shadow::Mode::Off {
-        return (String::new(), String::new(), 0);
+        return silent();
     }
-    let cwd = data
-        .get("cwd")
-        .and_then(Value::as_str)
-        .filter(|c| !c.is_empty())
-        .unwrap_or(&repo);
-    let targets = std::cell::RefCell::new(Vec::new());
-    let verdict = evaluate_in(tool, &input, &repo, cwd, &|target| {
-        targets.borrow_mut().push(target.clone());
-        ci::checks_green(target)
-    })
-    .or_else(|| {
-        let transcript = data.get("transcript_path").and_then(Value::as_str);
-        risk_block(&targets.borrow(), cwd, transcript)
-    });
-    let hit = rules::evaluate(tool, &input);
-    let guarded = match input.get("command").and_then(Value::as_str) {
-        Some(command) if tool == "Bash" => commands::evaluate(command, cwd),
-        _ => Vec::new(),
-    };
-    if mode == shadow::Mode::Shadow {
-        let rule = verdict
-            .as_ref()
-            .map(|b| format!("existing-block:{}", b.code))
-            .or_else(|| hit.map(|h| h.rule))
-            .or_else(|| guarded.first().map(|g| g.rule.to_string()));
-        if let Some(rule) = rule {
-            shadow::record(mode, tool, &rule, &input);
-        }
-        return (String::new(), String::new(), 0);
-    }
-    if let Some(b) = verdict {
-        shadow::record(mode, tool, &format!("existing-block:{}", b.code), &input);
-        return (
-            String::new(),
-            format!("kf_guard: bloqueado — {}\n", b.reason),
-            2,
-        );
-    }
-    let (shadowed, blocking): (Vec<_>, Vec<_>) = guarded
-        .into_iter()
-        .partition(|g| commands::shadowed(g.rule));
-    for g in &shadowed {
-        shadow::record(shadow::Mode::Shadow, tool, g.rule, &input);
-    }
-    if let Some(g) = blocking.first() {
-        shadow::record(mode, tool, g.rule, &input);
-        return (
-            String::new(),
-            format!("kf_guard: bloqueado — {}\n", g.reason),
-            2,
-        );
-    }
-    let Some(hit) = hit else {
-        return (String::new(), String::new(), 0);
-    };
-    shadow::record(mode, tool, &hit.rule, &input);
-    if shadow::auto_context() {
-        return (String::new(), String::new(), 0);
-    }
-    let reason = format!("kf_guard: {} requires confirmation", hit.rule);
-    let out = serde_json::json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}});
-    (format!("{out}\n"), String::new(), 0)
+    call.decide(mode)
 }

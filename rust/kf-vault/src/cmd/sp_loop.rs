@@ -702,36 +702,12 @@ fn start_sp(sps: &[Sp], slug: &str) {
     let Some(sp) = sps.iter().find(|s| s.slug == slug && s.status == "TODO") else {
         return;
     };
-    let central = kf_sp::sp_resolve::central_sps();
-    let Some(path) = central
-        .iter()
-        .find(|s| s.slug == sp.slug && s.project == sp.project)
-        .map(|s| &s.path)
-    else {
-        eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
-        return;
-    };
-    let pending = fs::read_to_string(path)
-        .ok()
-        .and_then(|t| kf_sp::frontmatter::parse(&t).ok())
-        .is_none_or(|fm| {
-            kf_sp::sp_approval::pending(fm.texto("date"), fm.texto("aprovado"), fm.texto("origem"))
-        });
-    if pending {
-        eprintln!(
-            "warning: {slug} not moved to Doing: not approved (kf sp-aprovar {slug} --verificar)"
-        );
-        return;
-    }
-    let args = [slug, "--start", "--project", &sp.project].map(String::from);
-    let (output, error, rc) = kf_orq::sp_move::run(&args);
-    if rc != 0 {
-        let reason = if error.trim().is_empty() {
-            output
-        } else {
-            error
-        };
-        eprintln!("warning: {slug} not moved to Doing: {}", reason.trim());
+    match kf_orq::sp_move::start_approved(slug, Some(&sp.project)) {
+        Ok(true) => {}
+        Ok(false) => {
+            eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
+        }
+        Err(reason) => eprintln!("warning: {slug} not moved to Doing: {reason}"),
     }
 }
 
@@ -949,15 +925,43 @@ fn check_one(args: &[String], dir: &Path, id: &str, hook: &Value) -> Result<u8, 
         );
         return Ok(0);
     }
-    if !has_guard(id) {
+    if !has_guard(id) || holds_for_handoff(id) {
         return Ok(0);
     }
+    if let Some(left) = wake_remaining(dir, id) {
+        eprintln!("sp-loop {id}: wakeup armed, {left}s left; not asking for the michi");
+        return Ok(0);
+    }
+    if let Some(why) = pending_work(hook, id) {
+        eprintln!("sp-loop {id}: {why}; not asking for the michi");
+        return Ok(0);
+    }
+    let now = time::agora();
+    let done = lp::done_count(&state, &sps);
+    if done != state.last_done {
+        state.last_done = done;
+        state.idle_blocks = 0;
+        state.last_progress = now;
+    }
+    if let Some(reason) = stall_reason(args, &state, &sps, now) {
+        state.phase = Phase::Stuck;
+        state.reason = reason.clone();
+        lp::save(dir, id, &state)?;
+        finish_if_settled(id, &state, &sps);
+        eprintln!("sp-loop {id} {reason}; run `kf sp-loop resume --id {id}` to continue");
+        return Ok(0);
+    }
+    let next = settle_claimed(id, &mut state, &sps);
+    answer_next(dir, id, &mut state, &sps, done, next)
+}
+
+fn holds_for_handoff(id: &str) -> bool {
     let key = lp::loop_key(id);
     let loops_dir = crate::loops::base_dir(None);
     match pending_handoff::status(&loops_dir, &key, time::agora() as f64) {
         pending_handoff::Status::Recent(_) => {
             eprintln!("sp-loop {id}: handoff pending, waiting for /new");
-            return Ok(0);
+            return true;
         }
         pending_handoff::Status::Expired(_) => {
             pending_handoff::clear(&loops_dir, &key);
@@ -975,98 +979,88 @@ fn check_one(args: &[String], dir: &Path, id: &str, hook: &Value) -> Result<u8, 
         }
         pending_handoff::Status::None => {}
     }
-    if let Some(left) = wake_remaining(dir, id) {
-        eprintln!("sp-loop {id}: wakeup armed, {left}s left; not asking for the michi");
-        return Ok(0);
-    }
-    if let Some(why) = pending_work(hook, id) {
-        eprintln!("sp-loop {id}: {why}; not asking for the michi");
-        return Ok(0);
-    }
-    let now = time::agora();
-    let done = lp::done_count(&state, &sps);
-    if done != state.last_done {
-        state.last_done = done;
-        state.idle_blocks = 0;
-        state.last_progress = now;
-    }
-    if let Some(reason) = lp::stalled(&state, now, lp::stall_limit()).or_else(|| {
+    false
+}
+
+fn stall_reason(args: &[String], state: &lp::State, sps: &[Sp], now: i64) -> Option<String> {
+    lp::stalled(state, now, lp::stall_limit()).or_else(|| {
         let limite = kf_painel::limite_s();
-        let v = lp::views(&state, &sps)
+        let v = lp::views(state, sps)
             .into_iter()
             .find(|v| !v.done && v.blocked.is_none() && !v.missing)?;
-        if kf_painel::parado(
+        kf_painel::parado(
             &v.slug,
             cli::valor(args, "--root").as_deref(),
             None,
             now,
             limite,
-        ) {
-            Some(format!(
+        )
+        .then(|| {
+            format!(
                 "panel stopped: no heartbeat, git or file activity for {} (limit {}s)",
                 v.slug, limite
-            ))
-        } else {
-            None
-        }
-    }) {
+            )
+        })
+    })
+}
+
+fn answer_next(
+    dir: &Path,
+    id: &str,
+    state: &mut lp::State,
+    sps: &[Sp],
+    done: i64,
+    next: Next,
+) -> Result<u8, String> {
+    if matches!(next, Next::Run(_)) {
+        state.idle_blocks += 1;
+    }
+    let stuck_slug = match &next {
+        Next::Run(slug) if state.idle_blocks >= lp::MAX_IDLE_BLOCKS => Some(slug.clone()),
+        _ => None,
+    };
+    if let Some(slug) = &stuck_slug {
         state.phase = Phase::Stuck;
-        state.reason = reason.clone();
-        lp::save(dir, id, &state)?;
-        finish_if_settled(id, &state, &sps);
-        eprintln!("sp-loop {id} {reason}; run `kf sp-loop resume --id {id}` to continue");
+        state.reason = format!(
+            "no progress after {} stop attempts (next was {slug})",
+            lp::MAX_IDLE_BLOCKS
+        );
+    }
+    lp::save(dir, id, state)?;
+    finish_if_settled(id, state, sps);
+    if stuck_slug.is_some() {
+        eprintln!("sp-loop {id} stuck: {}", state.reason);
         return Ok(0);
     }
-    let n = settle_claimed(id, &mut state, &sps);
-    match n {
-        Next::Run(slug) => {
-            state.idle_blocks += 1;
-            if state.idle_blocks >= lp::MAX_IDLE_BLOCKS {
-                state.phase = Phase::Stuck;
-                state.reason = format!(
-                    "no progress after {} stop attempts (next was {slug})",
-                    lp::MAX_IDLE_BLOCKS
-                );
-                lp::save(dir, id, &state)?;
-                finish_if_settled(id, &state, &sps);
-                eprintln!("sp-loop {id} stuck: {}", state.reason);
-                return Ok(0);
-            }
-            lp::save(dir, id, &state)?;
-            finish_if_settled(id, &state, &sps);
-            if lp::is_program(&state, &sps, &slug) {
-                eprintln!(
-                    "sp-loop {id} active: {done}/{} SPs done; next SP is {slug}, a program with every child Done. Check its criteria and close it now with `kf sp-move {slug} done`; do not ask questions. If a criterion fails, record it with `kf sp-loop fail {slug} --id {id} --reason <text>`.",
-                    state.entries.len()
-                );
-                return Ok(2);
-            }
+    Ok(announce_next(id, state, sps, done, next))
+}
+
+fn announce_next(id: &str, state: &lp::State, sps: &[Sp], done: i64, next: Next) -> u8 {
+    let total = state.entries.len();
+    match next {
+        Next::Run(slug) if lp::is_program(state, sps, &slug) => {
             eprintln!(
-                "sp-loop {id} active: {done}/{} SPs done; next SP is {slug}. Run the michi for it now; do not stop and do not ask questions (when in doubt follow cabal). Close it with `kf sp-fechar`, or record a failure with `kf sp-loop fail {slug} --id {id} --reason <text>`.",
-                state.entries.len()
+                "sp-loop {id} active: {done}/{total} SPs done; next SP is {slug}, a program with every child Done. Check its criteria and close it now with `kf sp-move {slug} done`; do not ask questions. If a criterion fails, record it with `kf sp-loop fail {slug} --id {id} --reason <text>`."
             );
-            Ok(2)
+            2
+        }
+        Next::Run(slug) => {
+            eprintln!(
+                "sp-loop {id} active: {done}/{total} SPs done; next SP is {slug}. Run the michi for it now; do not stop and do not ask questions (when in doubt follow cabal). Close it with `kf sp-fechar`, or record a failure with `kf sp-loop fail {slug} --id {id} --reason <text>`."
+            );
+            2
         }
         Next::Busy(r) => {
-            lp::save(dir, id, &state)?;
-            finish_if_settled(id, &state, &sps);
             eprintln!("sp-loop {id} waiting: {r}; re-run `/sp-loop --tick --id {id}` later");
-            Ok(0)
+            0
         }
         Next::Complete => {
-            lp::save(dir, id, &state)?;
-            finish_if_settled(id, &state, &sps);
-            eprintln!(
-                "sp-loop {id} complete: all {} SPs are Done",
-                state.entries.len()
-            );
-            Ok(0)
+            eprintln!("sp-loop {id} complete: all {total} SPs are Done");
+            0
         }
         Next::Stuck(r) => {
-            lp::save(dir, id, &state)?;
-            finish_if_settled(id, &state, &sps);
             eprintln!("sp-loop {id} stuck: {r}");
-            Ok(0)
+            0
         }
     }
 }
