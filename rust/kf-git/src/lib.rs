@@ -26,6 +26,32 @@ pub fn command_in(dir: impl AsRef<OsStr>) -> Command {
     command
 }
 
+pub fn default_branch(dir: impl AsRef<OsStr>) -> String {
+    let dir = dir.as_ref();
+    let remote_head = stdout_in(
+        dir,
+        &["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"],
+    )
+    .and_then(|name| name.trim().strip_prefix("origin/").map(str::to_string))
+    .filter(|name| !name.is_empty());
+    if let Some(name) = remote_head {
+        return name;
+    }
+    let exists = |name: &str| {
+        [
+            format!("refs/remotes/origin/{name}"),
+            format!("refs/heads/{name}"),
+        ]
+        .iter()
+        .any(|r| stdout_in(dir, &["rev-parse", "--verify", "-q", r]).is_some())
+    };
+    if !exists("main") && exists("master") {
+        "master".into()
+    } else {
+        "main".into()
+    }
+}
+
 pub fn stdout_in(dir: impl AsRef<OsStr>, args: &[&str]) -> Option<String> {
     let out = command_in(dir).args(args).output().ok()?;
     out.status

@@ -39,8 +39,7 @@ pub(crate) fn base_branch(toplevel: &str) -> String {
         .and_then(|d| d.get("ramo_principal"))
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .unwrap_or("main")
-        .to_string()
+        .map_or_else(|| kf_git::default_branch(toplevel), str::to_string)
 }
 
 pub(crate) fn gate_commands(toplevel: &str) -> Vec<String> {

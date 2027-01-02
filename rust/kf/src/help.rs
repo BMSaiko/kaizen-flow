@@ -107,7 +107,7 @@ pub(crate) const TABLE: &[Entry] = &[
     e("sb-worktree", "git", "Manage vault worktrees", "kf sb-worktree (ensure SLUG [--map PATH...]|needs PATH...|merge SLUG [--force]|finish SLUG [--force]|clean SLUG|clean-all [--yes]|list|report [--json]|slug-of PATH...|target-prune [--all DIR] [--days N] [--yes]|tmp-prune [--dir DIR] [--days N] [--yes]) [--repo DIR]"),
     e("wt-curator", "git", "Review and clean stale worktrees", "kf wt-curator [--repo DIR | --all DIR [--all DIR]... [--idle-hours N]] [--dias N] [--json | --aplicar]"),
     e("auto-commit", "git", "Stage and commit with an explicit message", "kf auto-commit [--repo DIR] --prefix PATH... -m MSG"),
-    e("guard", "git", "Guard against dangerous git operations", "kf guard < event.json | kf guard diff [--repo DIR] [--base REF] | kf guard check [--command CMD | --path FILE] [--cwd DIR] [--only RULE] | kf guard audit [--home DIR] [--code-root DIR]"),
+    e("guard", "git", "Guard against dangerous git operations", "kf guard < event.json | kf guard diff [--repo DIR] [--base REF] [--comments] | kf guard check [--command CMD | --path FILE] [--cwd DIR] [--only RULE] | kf guard audit [--home DIR] [--code-root DIR]"),
     e("push-guard", "hook", "Hook that blocks unsafe pushes", "kf push-guard < event.json"),
     e("secret-scan", "git", "Scan staged changes or a range for secrets", "kf secret-scan [--staged | --pre-push | --range A..B | --install]"),
     e("env-scrub", "git", "Scrub secrets from the environment of a command", "kf env-scrub -- CMD..."),

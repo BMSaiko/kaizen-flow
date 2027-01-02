@@ -108,7 +108,7 @@ pub fn covers_branch(root: &Path, base: &str) -> Result<(), String> {
         .and_then(|d| d.get("ramo_principal"))
         .and_then(|b| b.as_str())
         .filter(|b| !b.is_empty())
-        .unwrap_or("main");
+        .map_or_else(|| kf_git::default_branch(&here), str::to_string);
     let remote = format!("origin/{main}");
     let fork = |other: &str| {
         kf_git::stdout_in(&here, &["merge-base", other, "HEAD"]).map(|s| s.trim().to_string())
@@ -138,7 +138,7 @@ pub fn code_changed(root: &Path) -> bool {
         .and_then(|d| d.get("ramo_principal"))
         .and_then(|b| b.as_str())
         .filter(|b| !b.is_empty())
-        .unwrap_or("main");
+        .map_or_else(|| kf_git::default_branch(&here), str::to_string);
     let range = format!("origin/{main}...HEAD");
     kf_git::stdout_in(&here, &["diff", "--name-only", &range])
         .is_some_and(|files| files.lines().any(|f| !f.ends_with(".md")))

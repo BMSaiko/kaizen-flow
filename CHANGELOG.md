@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (gaps found by the 2027-01-01 analysis)
+
+- A repo without `ramo_principal` uses its own default branch (`master` or `main`).
+- `kf sb-worktree ensure sb-x` in the vault no longer creates `sb-sb-x`.
+
+### Added (comment check)
+
+- `kf guard diff --comments` rejects comments added since the base; `kf init --lints` adds it to new gates.
+
 ### Changed (the local gate runs nextest)
 
 - The full gate and `kf release` run `cargo nextest run`, the same command as CI; the empty doctest step left the CI.

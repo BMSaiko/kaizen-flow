@@ -705,6 +705,16 @@ fn hashed_name(base: &str, slug: &str) -> String {
 
 pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     let root = main_root(repo)?;
+    let slug = match slug.strip_prefix("sb-") {
+        Some(rest)
+            if !rest.is_empty()
+                && is_vault(&root)
+                && find(&root, &resolve_name(&root, slug)?)?.is_none() =>
+        {
+            rest
+        }
+        _ => slug,
+    };
     let name = resolve_name(&root, slug)?;
     if let Some(found) = find(&root, &name)? {
         let key = format!("sbwt.{name}.slug");
