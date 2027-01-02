@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (privacy audit)
+
+- `kf privacy-audit` no longer reports addresses on the reserved domains `.test`, `.invalid`, `.localhost` and `.example` (RFC 2606) as personal emails.
+
 ### Added (bug rules)
 
 - `kf rule prove <commit>` checks that a rule fails on the code before a fix and passes after it.
