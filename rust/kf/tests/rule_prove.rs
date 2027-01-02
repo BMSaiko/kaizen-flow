@@ -210,3 +210,28 @@ fn gate_without_rules_key_is_unchanged() {
     let (rc, out) = gate(&dir);
     assert_eq!(rc, 0, "{out}");
 }
+
+#[test]
+fn test_that_does_not_build_is_not_a_proof() {
+    let dir = repo("rule-no-build");
+    let mut value: serde_json::Value = serde_json::from_str(&config(LINT)).unwrap();
+    value["rules"]["testBuild"] = "! grep -q \"'\\*'\" app.ts".into();
+    write(&dir, "kaizen.config.json", &value.to_string());
+    write(&dir, "check.sh", "true\n");
+    fix(&dir, "app.ts", GOOD, "fix: origin");
+    let (rc, out) = prove(&dir, "test:check.sh");
+    assert_eq!(rc, 2, "{out}");
+    assert!(out.contains("does not build"), "{out}");
+}
+
+#[test]
+fn nested_compiler_code_counts_once() {
+    let dir = repo("rule-nested-code");
+    let lint = "if grep -q BAD {files}; then echo '{\"message\":{\"code\":{\"code\":\"clippy::x\"}}}'; exit 101; else echo '[]'; fi";
+    write(&dir, "kaizen.config.json", &config(lint));
+    fix(&dir, "x.rs", "BAD\n", "seed two");
+    fix(&dir, "x.rs", "fine\n", "fix: x");
+    let (rc, out) = prove(&dir, "lint:clippy::x");
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("1 before"), "{out}");
+}
