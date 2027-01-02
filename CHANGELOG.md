@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Added (bug rules)
+
+- `kf rule prove <commit>` checks that a rule fails on the code before a fix and passes after it.
+- With a `rules` key in `kaizen.config.json`, `kf gate --full` refuses a `fix` commit without a proven `Rule:` line or a `Rule: none (<reason>)` waiver.
+
 ### Fixed (gaps found by the 2027-01-01 analysis)
 
 - A repo without `ramo_principal` uses its own default branch (`master` or `main`).
