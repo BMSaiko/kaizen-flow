@@ -19,7 +19,7 @@ const EVIDENCE_LINES: usize = 10;
 const EVIDENCE_LINE_CHARS: usize = 300;
 const DEFAULT_MAX_ITER: u32 = 6;
 const MAX_LOG_WAITS: u32 = 5;
-const VIEW_FIELDS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup";
+const VIEW_FIELDS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,headRefName,headRefOid,isCrossRepository";
 
 pub trait Gh {
     fn view(&mut self, pr: &str) -> Result<Value, String>;
@@ -53,12 +53,32 @@ impl RealGh {
         }
         Ok(s.stdout)
     }
+
+    fn branch_head(&self, view: &Value) -> Option<String> {
+        let branch = text(view, "headRefName");
+        let open = text(view, "state").eq_ignore_ascii_case("OPEN");
+        if !open || branch.is_empty() || view["isCrossRepository"] == true {
+            return None;
+        }
+        let repo = self.repo.as_deref().unwrap_or("{owner}/{repo}");
+        let path = format!("repos/{repo}/git/ref/heads/{branch}");
+        let argv = ["gh", "api", &path, "--jq", ".object.sha"];
+        let s = proc::run(&argv, None, Duration::from_secs(120)).ok()?;
+        let sha = s.stdout.trim();
+        let is_sha = sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit());
+        (s.rc == 0 && is_sha).then(|| sha.to_string())
+    }
 }
 
 impl Gh for RealGh {
     fn view(&mut self, pr: &str) -> Result<Value, String> {
         let out = self.exec(&["gh", "pr", "view", pr, "--json", VIEW_FIELDS])?;
-        serde_json::from_str(&out).map_err(|e| format!("invalid JSON: {e}"))
+        let mut view: Value =
+            serde_json::from_str(&out).map_err(|e| format!("invalid JSON: {e}"))?;
+        if let Some(head) = self.branch_head(&view) {
+            view["branchHead"] = json!(head);
+        }
+        Ok(view)
     }
 
     fn history(&mut self) -> Result<Value, String> {
@@ -469,6 +489,11 @@ impl Watcher<'_, '_> {
     }
 
     fn handle_view(&mut self, view: &Value) -> Option<i32> {
+        let head = text(view, "branchHead");
+        if !head.is_empty() && head != text(view, "headRefOid") {
+            self.emit(event("pending", None, "awaiting-head", None));
+            return None;
+        }
         let (mut state, _) = classify(view);
         let mut failing = failing_checks(view);
         let skip = std::mem::take(&mut self.skip_next);

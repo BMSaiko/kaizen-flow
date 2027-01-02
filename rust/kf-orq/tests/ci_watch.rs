@@ -495,3 +495,19 @@ fn repo_without_checks_is_ready_after_the_grace_period() {
     assert!(lines[0].contains("awaiting-checks"));
     assert!(lines[1].contains("\"state\":\"ready\""));
 }
+
+#[test]
+fn ci_watch_reads_head_run_before_judging_old_checks() {
+    let mut gh = Fake::default();
+    for (oid, conclusion) in [("old", "FAILURE"), ("new", "SUCCESS")] {
+        let mut v = view(vec![check("a", "COMPLETED", conclusion, "1", T0)]);
+        v["headRefOid"] = json!(oid);
+        v["branchHead"] = json!("new");
+        gh.views.push_back(v);
+    }
+    gh.log = "error: old run".into();
+    let (rc, lines) = drive(&mut gh, &opts(false, &[]), parse_epoch(T0).unwrap());
+    assert_eq!(rc, 0, "{lines:?}");
+    assert!(lines[0].contains("awaiting-head"), "{lines:?}");
+    assert!(lines[1].contains("\"state\":\"ready\""), "{lines:?}");
+}
