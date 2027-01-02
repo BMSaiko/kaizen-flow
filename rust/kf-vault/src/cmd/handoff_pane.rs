@@ -342,9 +342,74 @@ fn ansi() -> &'static Regex {
     kf_core::rx!(r"\x1b\[[0-9;:?]*[A-Za-z]")
 }
 
+fn gray_span() -> &'static Regex {
+    kf_core::rx!(
+        r"(?:\x1b\[7m[^\x1b]\x1b\[(?:0|27)?m)?(?:\x1b\[0?m)*\x1b\[38;2;(\d+);(\d+);(\d+)m(?:\x1b\[48;[0-9;]*m)?[^\x1b\r\n]*"
+    )
+}
+
+fn drop_gray_suggestion(line: &str) -> String {
+    let Some((head, tail)) = line.split_once('❯') else {
+        return s(line);
+    };
+    let kept = gray_span().replace_all(tail, |c: &regex::Captures| {
+        let gray = c[1] == c[2] && c[2] == c[3] && c[1] != *"0" && c[1] != *"255";
+        if gray {
+            String::new()
+        } else {
+            s(&c[0])
+        }
+    });
+    format!("{head}❯{kept}")
+}
+
 pub(crate) fn strip_ghost(text: &str) -> String {
     let without_dim = dim_span().replace_all(text, "");
-    ansi().replace_all(&without_dim, "").into_owned()
+    let without_gray: Vec<String> = without_dim.split('\n').map(drop_gray_suggestion).collect();
+    ansi()
+        .replace_all(&without_gray.join("\n"), "")
+        .into_owned()
+}
+
+fn failed_send_path(tmp: &Path, pane: &str) -> std::path::PathBuf {
+    lock_path(tmp, pane).with_extension("failed")
+}
+
+pub(crate) fn report_failed_send(
+    tmp: &Path,
+    pane: &str,
+    reason: &str,
+    notify: &mut dyn FnMut(&str),
+) {
+    let msg = format!("envio para o painel {pane} falhou: {reason}");
+    if let Err(e) = std::fs::write(failed_send_path(tmp, pane), &msg) {
+        eprintln!("aviso: não gravei a falha do envio: {e}");
+    }
+    notify(&msg);
+}
+
+pub(crate) fn take_failed_send(tmp: &Path, pane: &str) -> Option<String> {
+    let path = failed_send_path(tmp, pane);
+    let msg = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(path);
+    Some(msg)
+}
+
+pub(crate) fn announce_failed_send(pane: &str, sent: Res<()>) -> Res<()> {
+    sent.inspect_err(|e| {
+        report_failed_send(&std::env::temp_dir(), pane, &e.0, &mut |msg| {
+            let _ = Command::new("notify-send")
+                .args(["--urgency=critical", "kf handoff", msg])
+                .status();
+        });
+    })
+}
+
+pub(crate) fn scheduled_msg(what: &str) -> String {
+    format!(
+        "envio agendado para daqui a {SEND_DELAY:.0}s, ainda por confirmar: {what}. Se falhar há notificação e registo em {}",
+        std::env::temp_dir().join("handoff-send.log").display()
+    )
 }
 
 pub(crate) fn read_screen(io: &mut dyn Io, backend: &str, pane: &str) -> Res<String> {
@@ -704,6 +769,9 @@ pub(crate) fn launch_detached_sub(
                 .map(|d| d.as_secs_f64())
                 .unwrap_or(0.0);
             claim_lock(&tmp, pane, now)?;
+            if let Some(previous) = take_failed_send(&tmp, pane) {
+                eprintln!("aviso: o anterior {previous}");
+            }
         }
     }
     let exe = std::env::current_exe().map_err(|e| HandoffError(e.to_string()))?;
@@ -780,6 +848,43 @@ pub mod tests {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn gray_suggestion_is_not_typed_text() {
+        for screen in [
+            "❯\u{a0}\x1b[0m\x1b[38;2;95;95;95mreescreve o commit e faz push\x1b[0m\r",
+            "❯\u{a0}\x1b[0m\x1b[38;2;153;153;153mrun the tests\x1b[0m",
+            "❯\u{a0}\x1b[7mr\x1b[0m\x1b[38;2;95;95;95mun the tests\x1b[0m",
+            "\x1b[0m\x1b[38;2;95;95;95m❯\u{a0}\x1b[0m\x1b[38;2;95;95;95mgh pr merge 765\x1b[0m",
+        ] {
+            assert!(!prompt_has_text(&strip_ghost(screen)), "{screen:?}");
+        }
+    }
+
+    #[test]
+    fn typed_text_is_kept() {
+        for screen in [
+            "❯\u{a0}ola mundo\r",
+            "❯\u{a0}\x1b[0m\x1b[38;2;25;76;248m/michi \x1b[0msp.md",
+            "\x1b[38;2;95;95;95m❯\u{a0}\x1b[0m\x1b[38;2;0;0;0mtexto enviado\x1b[0m",
+            "❯\u{a0}ola\x1b[7m \x1b[0m",
+        ] {
+            assert!(prompt_has_text(&strip_ghost(screen)), "{screen:?}");
+        }
+        assert!(strip_ghost("\x1b[38;2;95;95;95moutput\x1b[0m").contains("output"));
+    }
+
+    #[test]
+    fn failed_send_is_notified_and_reported_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut notified = String::new();
+        report_failed_send(dir.path(), "w1:p1", "boom", &mut |m| {
+            notified = m.to_string()
+        });
+        assert!(notified.contains("w1:p1") && notified.contains("boom"));
+        assert_eq!(take_failed_send(dir.path(), "w1:p1"), Some(notified));
+        assert_eq!(take_failed_send(dir.path(), "w1:p1"), None);
     }
 
     #[test]

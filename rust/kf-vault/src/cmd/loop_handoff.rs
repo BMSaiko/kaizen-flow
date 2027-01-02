@@ -95,10 +95,7 @@ pub fn launch(
     ];
     spawn(&args, &[])?;
     let _ = kf_core::pending_handoff::write(loops_dir, skill, path, now as f64);
-    out(&format!(
-        "a retomar /{skill} neste painel em {:.0}s",
-        pane::SEND_DELAY
-    ));
+    out(&pane::scheduled_msg(&format!("a retoma de /{skill}")));
     Ok(())
 }
 
@@ -187,7 +184,8 @@ fn execute(a: Args) -> Res<()> {
             Some(p) => p,
             None => pane::pane_id(&env, None)?,
         };
-        return send_resume(&mut RealIo, &a.skill, path, &id, &backend);
+        let sent = send_resume(&mut RealIo, &a.skill, path, &id, &backend);
+        return pane::announce_failed_send(&id, sent);
     }
     let Some(file) = &a.file else {
         return err("exige --file com o corpo do handoff");

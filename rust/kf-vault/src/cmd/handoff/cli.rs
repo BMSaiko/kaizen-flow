@@ -233,7 +233,7 @@ fn run_send(a: &Args, p: &str, agent: &str, env: &HashMap<String, String>) -> Re
         Some(x) => x,
         None => pane::pane_id(env, None)?,
     };
-    send(
+    let sent = send(
         &mut RealIo,
         &continuation_prompt(p),
         agent,
@@ -244,7 +244,8 @@ fn run_send(a: &Args, p: &str, agent: &str, env: &HashMap<String, String>) -> Re
             inspect: &Inspect::ClearPrompt,
             confirm: true,
         },
-    )
+    );
+    pane::announce_failed_send(&id, sent)
 }
 
 fn run_launch(a: &Args, agent: &str, env: &HashMap<String, String>) -> Res<()> {
@@ -293,9 +294,8 @@ fn run_launch(a: &Args, agent: &str, env: &HashMap<String, String>) -> Res<()> {
     );
     if launched.is_some() {
         println!(
-            "a continuar neste painel em {:.0}s: {} e a leitura de {path}",
-            pane::SEND_DELAY,
-            clear_command(agent)
+            "{}",
+            pane::scheduled_msg(&format!("{} e a leitura de {path}", clear_command(agent)))
         );
     }
     Ok(())
