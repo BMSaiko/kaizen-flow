@@ -194,6 +194,7 @@ A fixed bug leaves a rule behind. Every `fix` commit carries `Rule: <ref>` or `R
 ```
 
 - `lint`: must print JSON; only findings of the requested rule id count.
+- `testBuild`: optional; must succeed on both trees, or the run is an error and not a proof. For Rust: `cargo test -q --no-run`.
 - `config`: files taken from `--rules-at` together with `dir`.
 - `link`: untracked folders linked into the temporary trees.
 

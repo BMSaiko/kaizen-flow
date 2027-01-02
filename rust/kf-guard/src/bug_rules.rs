@@ -18,6 +18,7 @@ struct Config {
     dir: String,
     lint: Option<String>,
     test: Option<String>,
+    test_build: Option<String>,
     files: Vec<String>,
     link: Vec<String>,
 }
@@ -75,6 +76,7 @@ fn load_config(repo: &str, rev: &str) -> Result<Option<Config>, Failure> {
         dir: text_of("dir").unwrap_or_else(|| ".kaizen/rules".into()),
         lint: text_of("lint"),
         test: text_of("test"),
+        test_build: text_of("testBuild"),
         files: strings(rules, "config"),
         link: strings(rules, "link"),
     }))
@@ -250,6 +252,16 @@ impl Proof<'_> {
         }
         std::fs::copy(&source, &target).map_err(|e| broken(&e))?;
         let command = template.replace("{test}", &quote(path));
+        if let Some(build) = &self.config.test_build {
+            let build = build.replace("{test}", &quote(path));
+            for tree in [before, after] {
+                if !shell(tree, &build)?.status.success() {
+                    return Err(Failure::Broken(format!(
+                        "the test does not build, so it proves nothing: `{build}`"
+                    )));
+                }
+            }
+        }
         let failed = |tree: &Path| match shell(tree, &command)?.status.code() {
             Some(0) => Ok(0),
             Some(126 | 127) | None => Err(Failure::Broken(format!("`{command}` did not run"))),
@@ -309,7 +321,7 @@ fn count(value: &Value, id: &str) -> usize {
         Value::Array(items) => items.iter().map(|v| count(v, id)).sum(),
         Value::Object(map) => {
             let own = map.get("ruleId").is_some_and(|v| v == id)
-                || map.get("code").is_some_and(|v| v == id || v["code"] == id);
+                || map.get("code").is_some_and(|v| v == id);
             usize::from(own) + map.values().map(|v| count(v, id)).sum::<usize>()
         }
         _ => 0,
