@@ -20,7 +20,7 @@ jobs:
           test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != rust/Cargo.toml v$v"; exit 1; }
       - name: Build the Linux binary and its checksum
         run: |
-          rustup toolchain install stable --profile minimal --no-self-update
+          rustup toolchain install --no-self-update
           rustup target add x86_64-unknown-linux-gnu
           cargo build --release --locked --manifest-path rust/Cargo.toml -p kf --target x86_64-unknown-linux-gnu
           mkdir -p dist
