@@ -38,10 +38,7 @@ fn erro<T>(m: impl Into<String>) -> R<T> {
 }
 
 pub(crate) fn sb_git(repo: &Path, args: &[&str]) -> R<String> {
-    let out = kf_git::command_in(repo)
-        .args(args)
-        .output()
-        .map_err(|e| SbError::novo(e.to_string()))?;
+    let out = kf_git::output_in(repo, args).map_err(|e| SbError::novo(e.to_string()))?;
     if !out.status.success() {
         let s = String::from_utf8_lossy(&out.stderr);
         let o = String::from_utf8_lossy(&out.stdout);
@@ -52,7 +49,7 @@ pub(crate) fn sb_git(repo: &Path, args: &[&str]) -> R<String> {
 }
 
 fn git_raw(repo: &Path, args: &[&str]) -> (i32, String, String) {
-    match kf_git::command_in(repo).args(args).output() {
+    match kf_git::output_in(repo, args) {
         Ok(o) => (
             o.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&o.stdout).into_owned(),

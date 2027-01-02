@@ -93,7 +93,7 @@ pub(crate) fn which_in_path(name: &str) -> bool {
 }
 
 fn git_with_rc(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
-    let out = kf_git::command_in(repo).args(args).output().ok()?;
+    let out = kf_git::output_in(repo, args).ok()?;
     Some((
         out.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&out.stdout).into_owned(),
