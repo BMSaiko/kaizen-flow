@@ -198,4 +198,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 
 `kf gate --full` always runs the `gate.full` commands and records each result for `sp-gates` and `sp-fechar` to reuse. A green run on a Doing story whose branch changes a non-Markdown file also proves the `fazer` phase. With one SP in Doing for the checkout, a green `gate --full`, `auditar --base <ref>`, `ci-watch` or `pr-fechar --sp <slug>` also records its own phase in the SP journal; phases without a proving command use `kf sp-journal done --fase F --evidencia E`. Without `--raiz`, `kf sp-journal` writes in the SP worktree, else at the root of the current git repo, and in the current folder only outside one; `KF_ROOT` is ignored.
 
+`kf rule prove <commit> [--rule <ref>] [--rules-at <git-ref>]`: rc 0 when the rule fails before the fix and passes after it, rc 1 when the rule is rejected, rc 2 when a tool or the config failed. See [config.md](config.md#bug-rules).
+
 `kf gate --mutate <sp> [--budget S] [--max-mutants N] [--json]`: mutation check dos gates do SP sobre o seu `escopo:`; rc 2 = gate fraco (bloqueia `kf sp-fechar`). Ver `docs/testes.md`.

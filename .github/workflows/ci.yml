@@ -26,6 +26,7 @@ jobs:
           workspaces: rust
           shared-key: tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm install --global @ast-grep/cli@0.51.1
       - run: cargo nextest run --manifest-path rust/Cargo.toml --partition count:${{ matrix.shard }}/2
         env:
           KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
