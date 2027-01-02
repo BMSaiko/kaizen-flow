@@ -32,8 +32,23 @@ fn covers(commands: &[String], workflows: &[String]) -> bool {
             let line = line.strip_prefix("- ").unwrap_or(line);
             normalize(line.strip_prefix("run:").unwrap_or(line))
         })
+        .map(|step| whole_suite(step, workflows))
         .collect();
     !commands.is_empty() && commands.iter().all(|c| step_covers(&steps, &normalize(c)))
+}
+
+fn whole_suite(step: String, workflows: &[String]) -> String {
+    let Some((command, total)) = step.split_once(" --partition count:${{ matrix.shard }}/") else {
+        return step;
+    };
+    let every_shard = total.parse::<u32>().ok().map(|total| {
+        let list: Vec<String> = (1..=total).map(|shard| shard.to_string()).collect();
+        format!("shard: [{}]", list.join(", "))
+    });
+    match every_shard {
+        Some(matrix) if workflows.iter().any(|w| w.contains(&matrix)) => command.to_string(),
+        _ => step,
+    }
 }
 
 fn step_covers(steps: &[String], command: &str) -> bool {
@@ -188,6 +203,18 @@ mod tests {
     }
 
     const URL: &str = "https://github.com/o/r/pull/7";
+
+    #[test]
+    fn partitioned_nextest_proves_the_suite_only_with_every_shard() {
+        let workflow = |shards: &str| {
+            vec![format!(
+                "shard: [{shards}]\n- run: cargo nextest run --partition count:${{{{ matrix.shard }}}}/2\n- run: cargo test --doc\n"
+            )]
+        };
+        let command = vec!["cargo test".to_string()];
+        assert!(covers(&command, &workflow("1, 2")));
+        assert!(!covers(&command, &workflow("1")));
+    }
 
     #[test]
     fn merged_green_pr_covering_every_gate_is_proof() {
