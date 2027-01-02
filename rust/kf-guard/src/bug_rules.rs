@@ -403,10 +403,21 @@ fn require_ast_grep(repo: &str, dir: &str) -> Result<(), Failure> {
     }
 }
 
+fn require_tracked(repo: &str, dir: &str) -> Result<(), Failure> {
+    let listed = git_out(repo, &["ls-tree", "-r", "--name-only", "HEAD", "--", dir]);
+    if listed.is_some_and(|files| !files.is_empty()) {
+        return Ok(());
+    }
+    Err(Failure::Rejected(format!(
+        "rules dir {dir} is not tracked by git: commit a .gitkeep and check .gitignore"
+    )))
+}
+
 fn check(repo: &str, base: &str) -> Result<(), Failure> {
     let Some(config) = load_config(repo, "HEAD")? else {
         return Ok(());
     };
+    require_tracked(repo, &config.dir)?;
     require_ast_grep(repo, &config.dir)?;
     let range = format!("{base}..HEAD");
     let commits = git_out(repo, &["rev-list", "--no-merges", &range])
