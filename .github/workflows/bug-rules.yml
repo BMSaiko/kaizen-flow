@@ -36,7 +36,7 @@ jobs:
           changed="$(git diff --no-renames --name-only --diff-filter=MD "$BASE...$HEAD")"
           start="$(git merge-base "$BASE" "$HEAD")"
           lint_tables() {
-            git show "$1" 2> /dev/null | awk '/^[[:space:]]*\[/ { on = ($0 ~ /^[[:space:]]*\[+(workspace\.)?lints[].]/) } NF && (on || /^[[:space:]]*(workspace\.)?lints[.=[:space:]]/)' || true
+            git show "$1" 2> /dev/null | awk '/^[ \t]*\[/ { on = ($0 ~ /^[ \t]*\[+(workspace\.)?lints[].]/) } NF && (on || /^[ \t]*(workspace\.)?lints[.= \t]/)' || true
           }
           failed=0
           while IFS= read -r file; do
