@@ -105,4 +105,6 @@ Measure with whatever the harness exposes, then hand off when the class is `limi
 - `--write` requires the lines `Fase:`, `Próximo passo:` and `Jobs em fundo:` in the body (plain, bold or bullet form); the draft comes from `kf sp-estado`.
 - Before writing it warns about a dirty worktree, unpushed commits and a branch different from the worktree's; `--estrito` turns the warnings into an error.
 - `--launch` leaves `ack-<slug>.pending` in the handoffs directory; the new session runs `kf sp-handoff --ack <sp>` (michi step 0), which removes it and appends the latency to `ack-stats.log`. Without an ack in 60 s the sender alerts on stderr, in `ack-alerts.log` and with `notify-send`.
+- The send happens after `--launch` returns, so `--launch` only says it is scheduled. If the send fails (`handoff`, `sp-handoff` or `loop-handoff`), the sender raises a critical `notify-send`, logs to `handoff-send.log` in the temp directory, and the next launch for that pane prints the reason.
+- Gray text in the prompt box (Claude Code suggestion or placeholder) is not treated as typed text.
 - `kf sp-estado` prints `⚠ progresso desatualizado` when changed files are missing from `Ficheiros tocados`; the pi resume prompt carries `Fase` and `Próximo passo`.

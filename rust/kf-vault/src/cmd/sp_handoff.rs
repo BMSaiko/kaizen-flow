@@ -539,7 +539,7 @@ fn run_send(a: &Args, sp: &str, harness: &str, env: &HashMap<String, String>) ->
     let ack_dir = crate::cmd::handoff::default_dir();
     crate::cmd::sp_ack::mark_pending(&ack_dir, sp, crate::cmd::handoff::now_epoch())
         .map_err(string_err)?;
-    send(
+    let sent = send(
         &mut RealIo,
         sp,
         harness,
@@ -551,7 +551,8 @@ fn run_send(a: &Args, sp: &str, harness: &str, env: &HashMap<String, String>) ->
             inspect: &Inspect::CheckPrompt,
             confirm: true,
         },
-    )?;
+    );
+    pane::announce_failed_send(&id, sent)?;
     let waited = crate::cmd::sp_ack::wait_ack(
         &ack_dir,
         sp,
@@ -601,11 +602,7 @@ fn run_launch(a: &Args, harness: &str, env: &HashMap<String, String>) -> Res<()>
     )?;
     if launched.is_some() {
         let cmds = resume_commands(harness, &sp, a.nivel.as_deref())?;
-        println!(
-            "a continuar neste painel em {:.0}s: {}",
-            pane::SEND_DELAY,
-            cmds.join(" e ")
-        );
+        println!("{}", pane::scheduled_msg(&cmds.join(" e ")));
     }
     Ok(())
 }
