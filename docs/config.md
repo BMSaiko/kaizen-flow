@@ -199,3 +199,5 @@ A fixed bug leaves a rule behind. Every `fix` commit carries `Rule: <ref>` or `R
 - `link`: untracked folders linked into the temporary trees.
 
 `ast-grep` must be on `PATH`.
+
+CI: call the shared workflow `.github/workflows/bug-rules.yml` of kaizen-flow, pinned by commit. It runs `ast-grep scan` and refuses changes to the files in `.kaizen/protegidos.txt`, and to the lint tables of a `Cargo.toml`, without the trailer `Protected-Files: ok`.

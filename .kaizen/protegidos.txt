@@ -1,0 +1,6 @@
+.kaizen/rules/*
+.kaizen/protegidos.txt
+sgconfig.yml
+rust/clippy.toml
+kaizen.config.json
+.github/workflows/*

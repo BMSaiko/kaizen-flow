@@ -9,6 +9,8 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  rules:
+    uses: ./.github/workflows/bug-rules.yml
   shard:
     runs-on: ubuntu-latest
     timeout-minutes: 15
