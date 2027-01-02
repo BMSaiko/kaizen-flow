@@ -133,6 +133,10 @@ fn migrations_need_a_fresh_backup() {
     std::fs::create_dir(repo.join("backups")).unwrap();
     assert_blocked(&repo, "node backup.mjs tag", &["supabase db push"]);
 
+    std::fs::create_dir(repo.join("backups/20270102-0000-pre")).unwrap();
+    std::fs::write(repo.join("backups/20270102-0000-pre/schema.sql"), "").unwrap();
+    assert_blocked(&repo, "node backup.mjs tag", &["supabase db push"]);
+
     let dump = repo.join("backups/dump.sql");
     std::fs::write(&dump, "x").unwrap();
     set_age(&dump, 25);

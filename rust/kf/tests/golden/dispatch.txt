@@ -630,6 +630,12 @@ rc=2
 [stderr]
 error: unrecognized arguments: --kf-unknown-flag
 
+## release-gate --kf-unknown-flag
+rc=2
+[stdout]
+[stderr]
+usage: kf release-gate (link|backup|notes --url BASE) [--repo DIR]
+
 ## self-update --kf-unknown-flag
 rc=2
 [stdout]

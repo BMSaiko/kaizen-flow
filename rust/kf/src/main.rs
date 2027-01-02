@@ -159,6 +159,7 @@ fn run_delivery(name: Option<&str>, args: &[String]) -> Option<ExitCode> {
         Some("ship") => ship_command(args),
         Some("hooks") => emit(kf_orq::hooks::run(&args[1..])),
         Some("release") => emit(kf_orq::release::run_cli(&args[1..])),
+        Some("release-gate") => emit(kf_orq::release_gate::run(&args[1..])),
         Some("self-update") => emit(kf_orq::self_update::run(&args[1..])),
         Some("tab-title") => emit(kf_orq::tab_title::run(&args[1..])),
         Some("ci-watch") => emit(kf_orq::ci_watch::run(&args[1..])),
